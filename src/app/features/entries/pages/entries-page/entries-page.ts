@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { EntryFormModal, NewEntryPayload } from '../../components/entry-form-modal/entry-form-modal';
 
 export type EntryStatus = 'Abierto' | 'Cerrado';
 
@@ -19,7 +20,7 @@ export interface LabEntry {
 @Component({
   selector: 'app-entries-page',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, EntryFormModal],
   templateUrl: './entries-page.html',
   styleUrl: './entries-page.css'
 })
@@ -27,6 +28,7 @@ export class EntriesPage {
   private readonly router = inject(Router);
 
   searchQuery = signal('');
+  isNewEntryModalOpen = signal(false);
 
   entries = signal<LabEntry[]>([
     {
@@ -110,31 +112,41 @@ export class EntriesPage {
   }
 
   onNewEntry(): void {
-    // Aquí abriremos más adelante el modal de nueva entrada
+    this.isNewEntryModalOpen.set(true);
+  }
+
+  onCloseNewEntryModal(): void {
+    this.isNewEntryModalOpen.set(false);
+  }
+
+  onSaveNewEntry(payload: NewEntryPayload): void {
     const nextOrder =
       this.entries().reduce((max, item) => Math.max(max, item.orderNumber), 0) + 1;
 
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
-    const formattedDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const createdAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+    const studiesLabel = payload.studies.map((s) => s.name).join(', ');
 
     this.entries.update((list) => [
       ...list,
       {
         orderNumber: nextOrder,
-        study: 'Analisis de Sangre',
-        patient: `Paciente Simulado ${nextOrder}`,
-        age: 30,
-        gender: 'Femenino',
+        study: studiesLabel,
+        patient: payload.patientName,
+        age: payload.patientAge,
+        gender: payload.patientGender,
         status: 'Abierto',
-        createdAt: formattedDate,
-        deliveryAt: formattedDate
+        createdAt,
+        deliveryAt: payload.deliveryAt
       }
     ]);
+
+    this.isNewEntryModalOpen.set(false);
   }
 
   onAttachFile(entry: LabEntry): void {
-    // Marca como Cerrado al adjuntar/subir resultado en la simulación
     this.entries.update((list) =>
       list.map((item) =>
         item.orderNumber === entry.orderNumber ? { ...item, status: 'Cerrado' } : item

@@ -1,1 +1,173 @@
-<p>entry-form-modal works!</p>
+@if (isOpen) {
+  <div class="modal-backdrop" (click)="onCancel()">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" (click)="$event.stopPropagation()">
+      <!-- Encabezado degradado azul-cian -->
+      <div class="modal-header">
+        <h2 id="modalTitle" class="modal-title">Nueva Entrada</h2>
+        <button type="button" class="modal-close-btn" aria-label="Cerrar modal" (click)="onCancel()">
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Fila 1: Paciente y Medico con botones (+) -->
+        <div class="form-row-two">
+          <div class="field-group">
+            <label for="patientSelect" class="field-label">Paciente</label>
+            <div class="select-with-plus">
+              <select id="patientSelect" class="field-select" [(ngModel)]="selectedPatientId" name="patientId">
+                <option value="">--- Seleccionar ---</option>
+                @for (p of patients(); track p.id) {
+                  <option [value]="p.id">{{ p.name }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                class="btn-plus"
+                title="Añadir nuevo paciente"
+                aria-label="Añadir nuevo paciente"
+                (click)="quickAddPatient.emit()"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="doctorSelect" class="field-label">Medico</label>
+            <div class="select-with-plus">
+              <select id="doctorSelect" class="field-select" [(ngModel)]="selectedDoctorId" name="doctorId">
+                <option value="">--- Seleccionar ---</option>
+                @for (d of doctors(); track d.id) {
+                  <option [value]="d.id">{{ d.name }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                class="btn-plus"
+                title="Añadir nuevo médico"
+                aria-label="Añadir nuevo médico"
+                (click)="quickAddDoctor.emit()"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila 2: Estudio + botón Agregar -->
+        <div class="field-group">
+          <label for="studySelect" class="field-label">Estudio</label>
+          <div class="study-add-row">
+            <select id="studySelect" class="field-select study-select" [(ngModel)]="selectedStudyId" name="studyId">
+              <option value="">--- Seleccionar ---</option>
+              @for (s of studyCatalog(); track s.id) {
+                <option [value]="s.id">{{ s.name }}</option>
+              }
+            </select>
+            <button type="button" class="btn-add-study" (click)="onAddStudy()">
+              Agregar
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabla de estudios agregados -->
+        <div class="studies-table-wrap">
+          <table class="studies-table">
+            <thead>
+              <tr>
+                <th>Estudio</th>
+                <th>Costo</th>
+                <th>Tiempo Aprox.</th>
+                <th class="col-action"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (study of selectedStudies(); track study.id) {
+                <tr>
+                  <td>{{ study.name }}</td>
+                  <td>${{ study.cost | number:'1.2-2' }}</td>
+                  <td>{{ study.approxTime }}</td>
+                  <td class="col-action">
+                    <button
+                      type="button"
+                      class="btn-remove-mini"
+                      title="Quitar estudio"
+                      (click)="onRemoveStudy(study.id)"
+                    >
+                      &times;
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="empty-studies">No hay estudios agregados.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Fila 3: Tiempo de Entrega y Formas de Entrega -->
+        <div class="form-row-two delivery-row">
+          <div class="field-group">
+            <label for="deliveryDateInput" class="field-label">Tiempo de Entrega</label>
+            <input
+              id="deliveryDateInput"
+              type="datetime-local"
+              class="field-datetime"
+              [(ngModel)]="deliveryAt"
+              name="deliveryAt"
+            />
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">Formas de Entrega</span>
+            <div class="methods-grid">
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [checked]="deliveryMethods()['Impreso']"
+                  (change)="toggleDeliveryMethod('Impreso', $any($event.target).checked)"
+                />
+                <span>Impreso</span>
+              </label>
+
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [checked]="deliveryMethods()['Correo Electronico']"
+                  (change)="toggleDeliveryMethod('Correo Electronico', $any($event.target).checked)"
+                />
+                <span>Correo Electronico</span>
+              </label>
+
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [checked]="deliveryMethods()['Whatsapp']"
+                  (change)="toggleDeliveryMethod('Whatsapp', $any($event.target).checked)"
+                />
+                <span>Whatsapp</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        @if (validationError()) {
+          <p class="modal-error">{{ validationError() }}</p>
+        }
+
+        <!-- Acciones inferiores: Cancelar y Guardar -->
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="onCancel()">
+            Cancelar
+          </button>
+          <button type="button" class="btn-save" (click)="onSave()">
+            Guardar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

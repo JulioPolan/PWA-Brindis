@@ -148,4 +148,11 @@
       1 - {{ filteredEntries().length }} of {{ entries().length }} items
     </div>
   </div>
+
+  <!-- Modal Nueva Entrada encima de la tabla -->
+  <app-entry-form-modal
+    [isOpen]="isNewEntryModalOpen()"
+    (closeModal)="onCloseNewEntryModal()"
+    (saveEntry)="onSaveNewEntry($event)"
+  />
 </div>

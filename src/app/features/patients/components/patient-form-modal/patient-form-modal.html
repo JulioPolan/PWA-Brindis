@@ -1,1 +1,126 @@
-<p>patient-form-modal works!</p>
+@if (isOpen) {
+  <div class="modal-backdrop" (click)="onCancel()">
+    <div
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="patientModalTitle"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2 id="patientModalTitle" class="modal-title">{{ modalTitle }}</h2>
+        <button type="button" class="modal-close-btn" aria-label="Cerrar modal" (click)="onCancel()">
+          &times;
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-row-two">
+          <div class="field-group">
+            <label for="paternalInput" class="field-label">Apellido Paterno</label>
+            <input
+              id="paternalInput"
+              type="text"
+              class="pill-field"
+              [(ngModel)]="paternalLastName"
+              name="paternalLastName"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="maternalInput" class="field-label">Apellido Materno</label>
+            <input
+              id="maternalInput"
+              type="text"
+              class="pill-field"
+              [(ngModel)]="maternalLastName"
+              name="maternalLastName"
+            />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="firstNameInput" class="field-label">Nombre</label>
+          <input
+            id="firstNameInput"
+            type="text"
+            class="pill-field"
+            [(ngModel)]="firstName"
+            name="firstName"
+          />
+        </div>
+
+        <div class="form-row-two">
+          <div class="field-group">
+            <label for="genderSelect" class="field-label">Genero</label>
+            <select
+              id="genderSelect"
+              class="pill-field"
+              [(ngModel)]="gender"
+              name="gender"
+            >
+              <option value="">--- Seleccionar ---</option>
+              <option value="Masculino">Masculino</option>
+              <option value="Femenino">Femenino</option>
+              <option value="Sin Definir">Sin Definir</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="birthDateInput" class="field-label">Fecha de Nacimiento</label>
+            <input
+              id="birthDateInput"
+              type="date"
+              class="pill-field"
+              [(ngModel)]="birthDate"
+              name="birthDate"
+            />
+          </div>
+        </div>
+
+        <div class="contact-section">
+          <h3 class="section-title">Información de Contacto</h3>
+
+          <div class="form-row-two">
+            <div class="field-group">
+              <label for="phoneInput" class="field-label">Teléfono Celular</label>
+              <input
+                id="phoneInput"
+                type="tel"
+                class="pill-field"
+                placeholder="ej. 123-4567"
+                [(ngModel)]="phone"
+                name="phone"
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="emailInput" class="field-label">Correo Electronico</label>
+              <input
+                id="emailInput"
+                type="email"
+                class="pill-field"
+                placeholder="ej. jose@correo.com"
+                [(ngModel)]="email"
+                name="email"
+              />
+            </div>
+          </div>
+        </div>
+
+        @if (validationError()) {
+          <p class="modal-error">{{ validationError() }}</p>
+        }
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="onCancel()">
+            Cancelar
+          </button>
+          <button type="button" class="btn-save" (click)="onSave()">
+            Guardar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
