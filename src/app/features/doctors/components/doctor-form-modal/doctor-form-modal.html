@@ -1,1 +1,129 @@
-<p>doctor-form-modal works!</p>
+@if (isOpen()) {
+  <div class="modal-backdrop" (click)="onClose()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          {{ doctorToEdit() ? 'Editar Medico' : 'Agregar Medico' }}
+        </h2>
+        <button
+          type="button"
+          class="modal-close-btn"
+          aria-label="Cerrar"
+          (click)="onClose()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <form class="modal-body" (ngSubmit)="onSubmit()">
+        <!-- Fila 1: Apellido Paterno, Apellido Materno, Nombre -->
+        <div class="form-row-three">
+          <div class="field-group">
+            <label class="field-label" for="doctor-paternal">Apellido Paterno</label>
+            <input
+              id="doctor-paternal"
+              name="paternalLastName"
+              type="text"
+              class="pill-field"
+              [ngModel]="paternalLastName()"
+              (ngModelChange)="paternalLastName.set($event)"
+            />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="doctor-maternal">Apellido Materno</label>
+            <input
+              id="doctor-maternal"
+              name="maternalLastName"
+              type="text"
+              class="pill-field"
+              [ngModel]="maternalLastName()"
+              (ngModelChange)="maternalLastName.set($event)"
+            />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="doctor-name">Nombre</label>
+            <input
+              id="doctor-name"
+              name="firstName"
+              type="text"
+              class="pill-field"
+              [ngModel]="firstName()"
+              (ngModelChange)="firstName.set($event)"
+            />
+          </div>
+        </div>
+
+        <!-- Sección: Información de Contacto -->
+        <div class="contact-section">
+          <h3 class="section-title">Información de Contacto</h3>
+
+          <div class="form-row-three">
+            <div class="field-group">
+              <label class="field-label" for="doctor-phone">Teléfono Celular</label>
+              <input
+                id="doctor-phone"
+                name="phone"
+                type="text"
+                class="pill-field"
+                placeholder="ej. 123-4567"
+                [ngModel]="phone()"
+                (ngModelChange)="phone.set($event)"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="doctor-email">Correo Electronico</label>
+              <input
+                id="doctor-email"
+                name="email"
+                type="email"
+                class="pill-field"
+                placeholder="ej. jose@correo.com"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event)"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="doctor-password">Contraseña</label>
+              @if (doctorToEdit() && !isEditingPassword()) {
+                <button
+                  type="button"
+                  class="btn-modify-password"
+                  (click)="enablePasswordEdit()"
+                >
+                  Modificar
+                </button>
+              } @else {
+                <input
+                  id="doctor-password"
+                  name="password"
+                  type="password"
+                  class="pill-field"
+                  placeholder="••••••••"
+                  [ngModel]="password()"
+                  (ngModelChange)="password.set($event)"
+                />
+              }
+            </div>
+          </div>
+        </div>
+
+        @if (errorMessage()) {
+          <p class="modal-error">{{ errorMessage() }}</p>
+        }
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="onClose()">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-save">
+            Guardar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
