@@ -1,0 +1,120 @@
+import { Component, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+
+export type PatientGender = 'Masculino' | 'Femenino' | 'Sin Definir';
+
+export interface PatientRecord {
+  id: number;
+  paternalLastName: string;
+  maternalLastName: string;
+  firstName: string;
+  birthDate: string; // YYYY-MM-DD
+  age: number;
+  gender: PatientGender;
+  phone?: string;
+  email?: string;
+}
+
+export interface PatientFormPayload {
+  id?: number;
+  paternalLastName: string;
+  maternalLastName: string;
+  firstName: string;
+  birthDate: string;
+  gender: PatientGender;
+  phone: string;
+  email: string;
+}
+
+@Component({
+  selector: 'app-patient-form-modal',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './patient-form-modal.html',
+  styleUrl: './patient-form-modal.css'
+})
+export class PatientFormModal implements OnChanges {
+  @Input() isOpen = false;
+  @Input() patientToEdit: PatientRecord | null = null;
+
+  @Output() closeModal = new EventEmitter<void>();
+  @Output() savePatient = new EventEmitter<PatientFormPayload>();
+
+  paternalLastName = '';
+  maternalLastName = '';
+  firstName = '';
+  birthDate = '';
+  gender: PatientGender | '' = '';
+  phone = '';
+  email = '';
+
+  validationError = signal<string | null>(null);
+
+  get modalTitle(): string {
+    return this.patientToEdit ? 'Editar Paciente' : 'Nuevo Paciente';
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['isOpen'] || changes['patientToEdit']) {
+      if (this.isOpen) {
+        this.populateForm();
+      }
+    }
+  }
+
+  private populateForm(): void {
+    this.validationError.set(null);
+
+    if (this.patientToEdit) {
+      this.paternalLastName = this.patientToEdit.paternalLastName;
+      this.maternalLastName = this.patientToEdit.maternalLastName;
+      this.firstName = this.patientToEdit.firstName;
+      this.birthDate = this.patientToEdit.birthDate;
+      this.gender = this.patientToEdit.gender;
+      this.phone = this.patientToEdit.phone ?? '';
+      this.email = this.patientToEdit.email ?? '';
+    } else {
+      this.paternalLastName = '';
+      this.maternalLastName = '';
+      this.firstName = '';
+      this.birthDate = '';
+      this.gender = '';
+      this.phone = '';
+      this.email = '';
+    }
+  }
+
+  onCancel(): void {
+    this.closeModal.emit();
+  }
+
+  onSave(): void {
+    if (!this.paternalLastName.trim() || !this.maternalLastName.trim() || !this.firstName.trim()) {
+      this.validationError.set('Completa apellido paterno, apellido materno y nombre.');
+      return;
+    }
+
+    if (!this.gender) {
+      this.validationError.set('Selecciona un género.');
+      return;
+    }
+
+    if (!this.birthDate) {
+      this.validationError.set('Selecciona la fecha de nacimiento.');
+      return;
+    }
+
+    this.validationError.set(null);
+    this.savePatient.emit({
+      id: this.patientToEdit?.id,
+      paternalLastName: this.paternalLastName.trim(),
+      maternalLastName: this.maternalLastName.trim(),
+      firstName: this.firstName.trim(),
+      birthDate: this.birthDate,
+      gender: this.gender,
+      phone: this.phone.trim(),
+      email: this.email.trim()
+    });
+  }
+}

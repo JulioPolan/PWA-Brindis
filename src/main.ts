@@ -1,6 +1,6 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { MedicPage } from './app/features/auth/pages/medic-page/medic-page';
+import { appConfig } from './app/app.config';
+import { App } from './app/app';
 
-bootstrapApplication(MedicPage).catch((error: unknown) => {
-  console.error(error);
-});
+bootstrapApplication(App, appConfig)
+  .catch((err) => console.error(err));
