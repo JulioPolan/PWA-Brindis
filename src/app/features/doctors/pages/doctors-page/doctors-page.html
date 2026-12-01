@@ -1,1 +1,108 @@
-<p>doctors-page works!</p>
+<div class="patients-container">
+  <div class="page-header">
+    <div class="title-group">
+      <!-- Medical briefcase icon -->
+      <svg class="title-icon" viewBox="0 0 24 24" width="38" height="38" fill="currentColor" aria-hidden="true">
+        <path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2zm2 9h-3v3h-2v-3H8v-2h3v-3h2v3h3v2z"/>
+      </svg>
+      <h1 class="page-title">Lista de Medicos</h1>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button type="button" class="btn-new" (click)="onNewDoctor()">
+      Nuevo
+    </button>
+
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+      </svg>
+      <input
+        type="text"
+        class="search-input"
+        placeholder="Buscar"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+      />
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table class="patients-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Apellido materno</th>
+          <th>Apellido paterno</th>
+          <th>Nombre</th>
+          <th>Correo</th>
+          <th>Celular</th>
+          <th class="actions-col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (doctor of filteredDoctors(); track doctor.id) {
+          <tr>
+            <td>{{ doctor.id }}</td>
+            <td>{{ doctor.maternalLastName }}</td>
+            <td>{{ doctor.paternalLastName }}</td>
+            <td>{{ doctor.firstName }}</td>
+            <td>{{ doctor.email }}</td>
+            <td>{{ doctor.phone }}</td>
+            <td class="actions-cell">
+              <div class="action-buttons">
+                <button
+                  type="button"
+                  class="action-btn btn-edit"
+                  title="Editar médico"
+                  (click)="onEditDoctor(doctor)"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h10.17l-1.17-1.17V17l4.29-4.29c-1.46-.47-3.36-.71-5.29-.71zm8.71-.29-1.42-1.42a1.003 1.003 0 0 0-1.42 0l-1.13 1.13 2.84 2.84 1.13-1.13c.39-.39.39-1.03 0-1.42zM14 17.58V20h2.42l5.71-5.71-2.42-2.42L14 17.58z"/>
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  class="action-btn btn-delete"
+                  title="Eliminar médico"
+                  (click)="onDeleteDoctor(doctor.id)"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                    <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="empty-row">No se encontraron médicos.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination-bar">
+    <div class="page-controls">
+      <button type="button" class="page-btn" aria-label="Primera página">|&lt;</button>
+      <button type="button" class="page-btn" aria-label="Página anterior">&lt;</button>
+      <span class="page-current">1</span>
+      <button type="button" class="page-btn" aria-label="Página siguiente">&gt;</button>
+      <button type="button" class="page-btn" aria-label="Última página">&gt;|</button>
+    </div>
+
+    <div class="pagination-summary">
+      {{ filteredDoctors().length > 0 ? 1 : 0 }} - {{ filteredDoctors().length }} of {{ doctors().length }} items
+    </div>
+  </div>
+
+    <app-doctor-form-modal
+    [isOpen]="isModalOpen()"
+    [doctorToEdit]="selectedDoctor()"
+    (closeModal)="onCloseModal()"
+    (saveDoctor)="onSaveDoctor($event)"
+    />
+</div>

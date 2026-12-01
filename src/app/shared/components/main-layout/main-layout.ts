@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NetworkStatusService } from '../../services/network-status.service';
 
 @Component({
   selector: 'app-main-layout',
@@ -10,7 +11,11 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   styleUrl: './main-layout.css'
 })
 export class MainLayout {
+  private readonly router = inject(Router);
+  private readonly networkStatus = inject(NetworkStatusService);
+
   userName = signal('Usuario');
+  isOnline = this.networkStatus.isOnline;
   isSidebarOpen = signal(typeof window !== 'undefined' ? window.innerWidth > 768 : true);
 
   toggleSidebar(): void {
@@ -21,5 +26,9 @@ export class MainLayout {
     if (typeof window !== 'undefined' && window.innerWidth <= 768) {
       this.isSidebarOpen.set(false);
     }
+  }
+
+  onLogout(): void {
+    this.router.navigate(['/login']);
   }
 }

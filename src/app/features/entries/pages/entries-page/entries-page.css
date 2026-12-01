@@ -10,9 +10,10 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  min-height: 36px;
   background-color: #dcdcdc;
-  padding: 6px 18px;
-  margin: -28px -32px 20px;
+  padding: 8px 18px;
+  margin: 0 -32px 18px;
 }
 
 .logout-btn {
@@ -354,4 +355,38 @@
     margin-top: 12px;
     font-size: 0.84rem;
   }
+}
+
+.offline-banner {
+  background-color: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  margin-bottom: 14px;
+}
+
+.cache-notice {
+  background-color: #e0f2fe;
+  border: 1px solid #0284c7;
+  color: #0c4a6e;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notice-close {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
 }

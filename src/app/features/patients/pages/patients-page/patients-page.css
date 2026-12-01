@@ -10,9 +10,10 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  min-height: 36px;
   background-color: #dcdcdc;
-  padding: 6px 18px;
-  margin: -28px -32px 20px;
+  padding: 8px 18px;
+  margin: 0 -32px 18px;
 }
 
 .logout-btn {

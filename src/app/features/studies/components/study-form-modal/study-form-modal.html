@@ -1,1 +1,132 @@
-<p>study-form-modal works!</p>
+@if (isOpen()) {
+  <div class="modal-backdrop" (click)="onClose()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          {{ studyToEdit() ? 'Editar Estudio' : 'Agregar Estudio' }}
+        </h2>
+        <button
+          type="button"
+          class="modal-close-btn"
+          aria-label="Cerrar"
+          (click)="onClose()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <form class="modal-body" (ngSubmit)="onSubmit()">
+        <!-- Nombre de Estudio -->
+        <div class="field-group">
+          <label class="field-label" for="study-name">Nombre de Estudio</label>
+          <input
+            id="study-name"
+            name="name"
+            type="text"
+            class="pill-field"
+            placeholder="ej. Radiografia, Ecografia, Analisis..."
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event)"
+          />
+        </div>
+
+        <!-- ¿Es DICAM? -->
+        <label class="checkbox-row">
+          <input
+            type="checkbox"
+            name="isDicam"
+            class="dicam-checkbox"
+            [ngModel]="isDicam()"
+            (ngModelChange)="isDicam.set($event)"
+          />
+          <span>¿Es DICAM?</span>
+        </label>
+
+        <!-- Descripción con contador 0/50 -->
+        <div class="field-group">
+          <label class="field-label" for="study-description">Descripción</label>
+          <div class="input-with-counter">
+            <input
+              id="study-description"
+              name="description"
+              type="text"
+              maxlength="50"
+              class="pill-field description-input"
+              placeholder="ej. Análisis de Sangre"
+              [ngModel]="description()"
+              (ngModelChange)="description.set($event)"
+            />
+            <span class="char-counter">{{ description().length }}/50</span>
+          </div>
+        </div>
+
+        <!-- Tiempo y Costo -->
+        <div class="form-row-two">
+          <div class="field-group">
+            <label class="field-label" for="study-time">Tiempo</label>
+            <input
+              id="study-time"
+              name="timeValue"
+              type="number"
+              min="0"
+              class="pill-field time-input"
+              [ngModel]="timeValue()"
+              (ngModelChange)="timeValue.set($event)"
+            />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="study-cost">Costo</label>
+            <input
+              id="study-cost"
+              name="cost"
+              type="text"
+              class="pill-field"
+              placeholder="ej. $50.00"
+              [ngModel]="cost()"
+              (ngModelChange)="cost.set($event)"
+            />
+          </div>
+        </div>
+
+        <!-- Horas / Dias -->
+        <div class="radio-group">
+          <label class="radio-option">
+            <input
+              type="radio"
+              name="timeUnit"
+              value="Hrs"
+              [checked]="timeUnit() === 'Hrs'"
+              (change)="timeUnit.set('Hrs')"
+            />
+            <span>Horas</span>
+          </label>
+
+          <label class="radio-option">
+            <input
+              type="radio"
+              name="timeUnit"
+              value="Dias"
+              [checked]="timeUnit() === 'Dias'"
+              (change)="timeUnit.set('Dias')"
+            />
+            <span>Dias</span>
+          </label>
+        </div>
+
+        @if (errorMessage()) {
+          <p class="modal-error">{{ errorMessage() }}</p>
+        }
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="onClose()">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-save">
+            Guardar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

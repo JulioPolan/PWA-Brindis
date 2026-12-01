@@ -1,1 +1,105 @@
-<p>studies-page works!</p>
+<div class="patients-container">
+
+  <div class="page-header">
+    <div class="title-group">
+      <!-- Test tube + magnifying glass icon -->
+      <svg class="title-icon" viewBox="0 0 24 24" width="38" height="38" fill="currentColor" aria-hidden="true">
+        <path d="M7 2v2h1v11a4 4 0 0 0 4 4c.42 0 .82-.07 1.2-.19A5.48 5.48 0 0 1 12 15.5c0-3.04 2.46-5.5 5.5-5.5.17 0 .34.01.5.03V4h1V2H7zm3 2h5v4h-5V4zm7.5 7.5a4 4 0 1 0 2.53 7.1l2.18 2.19 1.41-1.41-2.19-2.18A4 4 0 0 0 17.5 11.5zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>
+      </svg>
+      <h1 class="page-title">Lista de Estudios</h1>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button type="button" class="btn-new" (click)="onNewStudy()">
+      Nuevo
+    </button>
+
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+      </svg>
+      <input
+        type="text"
+        class="search-input"
+        placeholder="Buscar"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+      />
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table class="patients-table">
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Descripción</th>
+          <th>Costo</th>
+          <th>Tiempo de Analisis</th>
+          <th class="actions-col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (study of filteredStudies(); track study.id) {
+          <tr>
+            <td>{{ study.name }}</td>
+            <td>{{ study.description }}</td>
+            <td>{{ study.cost | currency:'USD':'symbol':'1.2-2' }}</td>
+            <td>{{ study.analysisTime }}</td>
+            <td class="actions-cell">
+              <div class="action-buttons">
+                <button
+                  type="button"
+                  class="action-btn btn-edit"
+                  title="Editar estudio"
+                  (click)="onEditStudy(study)"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  class="action-btn btn-delete"
+                  title="Eliminar estudio"
+                  (click)="onDeleteStudy(study.id)"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                    <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty-row">No se encontraron estudios.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination-bar">
+    <div class="page-controls">
+      <button type="button" class="page-btn" aria-label="Primera página">|&lt;</button>
+      <button type="button" class="page-btn" aria-label="Página anterior">&lt;</button>
+      <span class="page-current">1</span>
+      <button type="button" class="page-btn" aria-label="Página siguiente">&gt;</button>
+      <button type="button" class="page-btn" aria-label="Última página">&gt;|</button>
+    </div>
+
+    <div class="pagination-summary">
+      {{ filteredStudies().length > 0 ? 1 : 0 }} - {{ filteredStudies().length }} of {{ studies().length }} items
+    </div>
+  </div>
+
+    <app-study-form-modal
+    [isOpen]="isModalOpen()"
+    [studyToEdit]="selectedStudy()"
+    (closeModal)="onCloseModal()"
+    (saveStudy)="onSaveStudy($event)"
+    />
+</div>
