@@ -1,70 +1,78 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { NetworkStatusService } from '../../../shared/services/network-status.service';
+import { IndexedDbService } from '../../../shared/services/indexed-db.service';
 import { LabEntry } from '../pages/entries-page/entries-page';
-
-const ENTRIES_CACHE_KEY = 'exlabs_entries_cache_v1';
-const PENDING_ENTRIES_KEY = 'exlabs_pending_entries_v1';
 
 @Injectable({
   providedIn: 'root'
 })
 export class EntriesOfflineService {
-  isOnline = signal<boolean>(
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
-  pendingSyncCount = signal<number>(this.readPending().length);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly isBrowser = isPlatformBrowser(this.platformId);
+  private readonly networkStatus = inject(NetworkStatusService);
+  private readonly indexedDb = inject(IndexedDbService);
+
+  isOnline = this.networkStatus.isOnline;
+  pendingSyncCount = signal<number>(0);
 
   constructor() {
-    if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => {
-        this.isOnline.set(true);
-      });
-
-      window.addEventListener('offline', () => {
-        this.isOnline.set(false);
-      });
+    if (this.isBrowser) {
+      void this.refreshPendingCount();
     }
   }
 
-  saveEntriesToCache(entries: LabEntry[]): void {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(ENTRIES_CACHE_KEY, JSON.stringify(entries));
-  }
-
-  loadEntriesFromCache(): LabEntry[] | null {
-    if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(ENTRIES_CACHE_KEY);
-    if (!raw) return null;
-
+  async loadEntriesFromCache(): Promise<LabEntry[] | null> {
+    if (!this.isBrowser) return null;
     try {
-      return JSON.parse(raw) as LabEntry[];
+      const entries = await this.indexedDb.getAll<LabEntry>('entries');
+      return entries.length > 0 ? entries : null;
     } catch {
       return null;
     }
   }
 
-  queuePendingEntry(entry: LabEntry): void {
-    if (typeof localStorage === 'undefined') return;
-    const current = this.readPending();
-    const updated = [...current, entry];
-    localStorage.setItem(PENDING_ENTRIES_KEY, JSON.stringify(updated));
-    this.pendingSyncCount.set(updated.length);
-  }
-
-  clearPendingEntries(): void {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(PENDING_ENTRIES_KEY);
-    this.pendingSyncCount.set(0);
-  }
-
-  private readPending(): LabEntry[] {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(PENDING_ENTRIES_KEY);
-    if (!raw) return [];
-
+  async saveEntriesToCache(entries: LabEntry[]): Promise<void> {
+    if (!this.isBrowser) return;
     try {
-      return JSON.parse(raw) as LabEntry[];
+      await this.indexedDb.replaceAll('entries', entries);
+    } catch {
+      // Evita ruido en consola si IndexedDB no está disponible
+    }
+  }
+
+  async queuePendingEntry(entry: LabEntry): Promise<void> {
+    if (!this.isBrowser) return;
+    try {
+      await this.indexedDb.put('pending_entries', entry);
+      await this.refreshPendingCount();
+    } catch {
+      // Evita ruido en consola si IndexedDB no está disponible
+    }
+  }
+
+  async getPendingEntries(): Promise<LabEntry[]> {
+    if (!this.isBrowser) return [];
+    try {
+      return await this.indexedDb.getAll<LabEntry>('pending_entries');
     } catch {
       return [];
     }
+  }
+
+  async clearPendingEntries(): Promise<void> {
+    if (!this.isBrowser) return;
+    try {
+      await this.indexedDb.clear('pending_entries');
+      this.pendingSyncCount.set(0);
+    } catch {
+      // Evita ruido en consola si IndexedDB no está disponible
+    }
+  }
+
+  private async refreshPendingCount(): Promise<void> {
+    if (!this.isBrowser) return;
+    const pending = await this.getPendingEntries();
+    this.pendingSyncCount.set(pending.length);
   }
 }

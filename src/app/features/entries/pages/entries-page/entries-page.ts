@@ -105,6 +105,7 @@ const DEFAULT_ENTRIES: LabEntry[] = [
 })
 export class EntriesPage {
   private readonly offlineService = inject(EntriesOfflineService);
+  private isHydrated = false;
 
   isOnline = this.offlineService.isOnline;
   pendingSyncCount = this.offlineService.pendingSyncCount;
@@ -115,13 +116,17 @@ export class EntriesPage {
   selectedDocumentEntry = signal<LabEntry | null>(null);
   cacheNotice = signal<string | null>(null);
 
-  entries = signal<LabEntry[]>(
-    this.offlineService.loadEntriesFromCache() ?? DEFAULT_ENTRIES
-  );
+  entries = signal<LabEntry[]>(DEFAULT_ENTRIES);
 
   constructor() {
+    void this.initFromIndexedDb();
+
     effect(() => {
-      this.offlineService.saveEntriesToCache(this.entries());
+      const currentEntries = this.entries();
+      if (!this.isHydrated) {
+        return;
+      }
+      void this.offlineService.saveEntriesToCache(currentEntries);
     });
 
     effect(() => {
@@ -129,10 +134,22 @@ export class EntriesPage {
         this.entries.update((list) =>
           list.map((item) => ({ ...item, synced: true }))
         );
-        this.offlineService.clearPendingEntries();
-        this.cacheNotice.set('Conexión restaurada: entradas guardadas en caché listas para sincronizar.');
+        void this.offlineService.clearPendingEntries();
+        this.cacheNotice.set(
+          'Conexión restaurada: entradas guardadas en IndexedDB listas para sincronizar.'
+        );
       }
     });
+  }
+
+  private async initFromIndexedDb(): Promise<void> {
+    const cached = await this.offlineService.loadEntriesFromCache();
+    if (cached && cached.length > 0) {
+      this.entries.set(cached);
+    } else {
+      await this.offlineService.saveEntriesToCache(this.entries());
+    }
+    this.isHydrated = true;
   }
 
   pendingCount = computed(
@@ -193,12 +210,12 @@ export class EntriesPage {
     this.entries.update((list) => [...list, newEntry]);
 
     if (!onlineNow) {
-      this.offlineService.queuePendingEntry(newEntry);
+      void this.offlineService.queuePendingEntry(newEntry);
       this.cacheNotice.set(
-        'Sin internet: la entrada se guardó en la caché de la aplicación y se sincronizará al volver la conexión.'
+        'Sin internet: la entrada se guardó en IndexedDB y se sincronizará al volver la conexión.'
       );
     } else {
-      this.cacheNotice.set('Entrada guardada y actualizada en la caché local.');
+      this.cacheNotice.set('Entrada guardada y actualizada en IndexedDB.');
     }
 
     this.isNewEntryModalOpen.set(false);
@@ -217,7 +234,9 @@ export class EntriesPage {
 
     this.entries.update((list) =>
       list.map((item) => {
-        if (item.orderNumber !== payload.orderNumber) return item;
+        if (item.orderNumber !== payload.orderNumber) {
+          return item;
+        }
 
         const updated: LabEntry = {
           ...item,
@@ -229,7 +248,7 @@ export class EntriesPage {
         };
 
         if (!onlineNow) {
-          this.offlineService.queuePendingEntry(updated);
+          void this.offlineService.queuePendingEntry(updated);
         }
 
         return updated;
@@ -239,7 +258,7 @@ export class EntriesPage {
     this.cacheNotice.set(
       onlineNow
         ? `Documento "${payload.fileName}" guardado en la orden #${payload.orderNumber}.`
-        : `Sin conexión: documento "${payload.fileName}" guardado en caché para la orden #${payload.orderNumber}.`
+        : `Sin conexión: documento "${payload.fileName}" guardado en IndexedDB para la orden #${payload.orderNumber}.`
     );
 
     this.selectedDocumentEntry.set(null);
@@ -256,7 +275,7 @@ export class EntriesPage {
   onConfirmSendEntryEmail(payload: SendEntryEmailPayload): void {
     if (!this.isOnline()) {
       this.cacheNotice.set(
-        `Sin conexión: el envío de la orden #${payload.orderNumber} a ${payload.recipientEmail} quedó guardado en caché para enviarse al volver el internet.`
+        `Sin conexión: el envío de la orden #${payload.orderNumber} a ${payload.recipientEmail} quedó registrado para enviarse al volver el internet.`
       );
     } else {
       console.log('Enviar entrada por correo:', payload);
@@ -269,6 +288,8 @@ export class EntriesPage {
   }
 
   onDeleteEntry(orderNumber: number): void {
-    this.entries.update((list) => list.filter((item) => item.orderNumber !== orderNumber));
+    this.entries.update((list) =>
+      list.filter((item) => item.orderNumber !== orderNumber)
+    );
   }
 }
