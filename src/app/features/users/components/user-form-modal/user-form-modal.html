@@ -1,0 +1,152 @@
+<div class="modal-backdrop" (click)="close.emit()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="modal-title">
+        {{ user() ? 'Editar Usuario' : 'Nuevo Usuario' }}
+      </h2>
+      <button
+        type="button"
+        class="modal-close-btn"
+        aria-label="Cerrar modal"
+        (click)="close.emit()"
+      >
+        &times;
+      </button>
+    </div>
+
+    <form class="modal-body" (ngSubmit)="onSubmit()">
+      @if (errorMessage()) {
+        <div class="form-error">{{ errorMessage() }}</div>
+      }
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="paternalLastName">Apellido Paterno</label>
+          <input
+            id="paternalLastName"
+            type="text"
+            class="form-control"
+            [ngModel]="paternalLastName()"
+            (ngModelChange)="paternalLastName.set($event)"
+            name="paternalLastName"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="maternalLastName">Apellido Materno</label>
+          <input
+            id="maternalLastName"
+            type="text"
+            class="form-control"
+            [ngModel]="maternalLastName()"
+            (ngModelChange)="maternalLastName.set($event)"
+            name="maternalLastName"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="firstName">Nombre</label>
+          <input
+            id="firstName"
+            type="text"
+            class="form-control"
+            [ngModel]="firstName()"
+            (ngModelChange)="firstName.set($event)"
+            name="firstName"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="username">Nombre de Usuario</label>
+          <input
+            id="username"
+            type="text"
+            class="form-control"
+            placeholder="ej. usuario123"
+            [ngModel]="username()"
+            (ngModelChange)="username.set($event)"
+            name="username"
+          />
+        </div>
+      </div>
+
+      <div class="form-group role-group">
+        <label for="userRole">Rol en el Sistema</label>
+        <select
+          id="userRole"
+          class="form-control form-select"
+          [ngModel]="role()"
+          (ngModelChange)="role.set($event)"
+          name="userRole"
+        >
+          @for (item of availableRoles; track item.value) {
+            <option [value]="item.value">{{ item.label }}</option>
+          }
+        </select>
+      </div>
+
+      <h3 class="section-subtitle">Información de Contacto</h3>
+
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label for="phone">Teléfono Celular</label>
+          <input
+            id="phone"
+            type="text"
+            class="form-control"
+            placeholder="ej. 123-4567"
+            [ngModel]="phone()"
+            (ngModelChange)="phone.set($event)"
+            name="phone"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="email">Correo Electronico</label>
+          <input
+            id="email"
+            type="email"
+            class="form-control"
+            placeholder="ej. jose@correo.com"
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+            name="email"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="passwordField">Contraseña</label>
+          @if (user() && !isEditingPassword()) {
+            <button
+              type="button"
+              id="passwordField"
+              class="btn-modify"
+              (click)="togglePasswordEdit()"
+            >
+              Modificar
+            </button>
+          } @else {
+            <input
+              id="passwordField"
+              type="password"
+              class="form-control"
+              placeholder="Ingresa una contraseña"
+              [ngModel]="password()"
+              (ngModelChange)="password.set($event)"
+              name="password"
+            />
+          }
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" (click)="close.emit()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn-save">
+          Guardar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
