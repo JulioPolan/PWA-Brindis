@@ -1,4 +1,19 @@
 <div class="entries-container">
+  <!-- Aviso de caché / sincronización -->
+  @if (cacheNotice()) {
+    <div class="cache-notice" role="status" aria-live="polite">
+      <span>{{ cacheNotice() }}</span>
+      <button
+        type="button"
+        class="notice-close"
+        aria-label="Cerrar aviso"
+        (click)="cacheNotice.set(null)"
+      >
+        &times;
+      </button>
+    </div>
+  }
+
   <!-- Encabezado principal -->
   <div class="page-header">
     <div class="title-group">
@@ -69,7 +84,14 @@
         @for (entry of filteredEntries(); track entry.orderNumber) {
           <tr [class.row-open]="entry.status === 'Abierto'">
             <td>{{ entry.orderNumber }}</td>
-            <td>{{ entry.study }}</td>
+            <td>
+              <div>{{ entry.study }}</div>
+              @if (entry.documentName) {
+                <small class="doc-tag" [title]="entry.documentName">
+                  Doc: {{ entry.documentName }}
+                </small>
+              }
+            </td>
             <td>{{ entry.patient }}</td>
             <td>{{ entry.age }}</td>
             <td>{{ entry.gender }}</td>
@@ -81,7 +103,7 @@
                 <button
                   type="button"
                   class="action-btn btn-upload"
-                  title="Subir / Cerrar entrada"
+                  title="Subir documento / Cerrar entrada"
                   (click)="onAttachFile(entry)"
                 >
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
@@ -93,7 +115,7 @@
                   <button
                     type="button"
                     class="action-btn btn-send"
-                    title="Enviar resultado"
+                    title="Enviar resultado por correo"
                     (click)="onSendEntry(entry)"
                   >
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
@@ -145,4 +167,22 @@
     (closeModal)="onCloseNewEntryModal()"
     (saveEntry)="onSaveNewEntry($event)"
   />
+
+  <!-- Modal Subir Documento del Paciente -->
+  @if (selectedDocumentEntry(); as docEntry) {
+    <app-upload-entry-document-modal
+      [entry]="docEntry"
+      (close)="onCloseDocumentModal()"
+      (upload)="onSaveEntryDocument($event)"
+    />
+  }
+
+  <!-- Modal Enviar Datos de Entrada por Correo -->
+  @if (selectedEmailEntry(); as targetEntry) {
+    <app-send-entry-email-modal
+      [entry]="targetEntry"
+      (close)="onCloseEmailModal()"
+      (send)="onConfirmSendEntryEmail($event)"
+    />
+  }
 </div>

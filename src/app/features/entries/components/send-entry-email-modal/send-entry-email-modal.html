@@ -1,0 +1,109 @@
+<div class="modal-backdrop" (click)="close.emit()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="modal-title">
+        Enviar Datos por Correo — Orden #{{ entry().orderNumber }}
+      </h2>
+      <button
+        type="button"
+        class="modal-close-btn"
+        aria-label="Cerrar modal"
+        (click)="close.emit()"
+      >
+        &times;
+      </button>
+    </div>
+
+    <form class="modal-body" (ngSubmit)="onSubmit()">
+      @if (errorMessage()) {
+        <div class="form-error">{{ errorMessage() }}</div>
+      }
+
+      <!-- Resumen de los datos de la entrada -->
+      <div class="entry-summary-box">
+        <div class="summary-item">
+          <span class="summary-label">Paciente</span>
+          <span class="summary-value">{{ entry().patient }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Estudio</span>
+          <span class="summary-value">{{ entry().study }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Edad / Género</span>
+          <span class="summary-value">{{ entry().age }} años · {{ entry().gender }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Estado</span>
+          <span class="summary-value">{{ entry().status }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Registro</span>
+          <span class="summary-value">{{ entry().createdAt }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Entrega</span>
+          <span class="summary-value">{{ entry().deliveryAt }}</span>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="recipientEmail">Correo del Paciente</label>
+          <input
+            id="recipientEmail"
+            type="email"
+            class="form-control"
+            placeholder="ej. paciente@correo.com"
+            [ngModel]="recipientEmail()"
+            (ngModelChange)="recipientEmail.set($event)"
+            name="recipientEmail"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="emailSubject">Asunto</label>
+          <input
+            id="emailSubject"
+            type="text"
+            class="form-control"
+            [ngModel]="subject()"
+            (ngModelChange)="subject.set($event)"
+            name="emailSubject"
+          />
+        </div>
+      </div>
+
+      <div class="form-group message-group">
+        <label for="emailMessage">Mensaje para el Paciente</label>
+        <textarea
+          id="emailMessage"
+          rows="4"
+          class="form-control form-textarea"
+          [ngModel]="message()"
+          (ngModelChange)="message.set($event)"
+          name="emailMessage"
+        ></textarea>
+      </div>
+
+      <label class="checkbox-row">
+        <input
+          type="checkbox"
+          [ngModel]="includeEntrySummary()"
+          (ngModelChange)="includeEntrySummary.set($event)"
+          name="includeEntrySummary"
+        />
+        <span>Adjuntar ficha completa de datos de la entrada (N° Orden, Estudio, Fechas y Estado)</span>
+      </label>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" (click)="close.emit()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn-send">
+          Enviar Correo
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

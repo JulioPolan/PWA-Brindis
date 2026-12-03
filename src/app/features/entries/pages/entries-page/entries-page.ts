@@ -1,11 +1,18 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import {
   EntryFormModal,
   NewEntryPayload
 } from '../../components/entry-form-modal/entry-form-modal';
+import {
+  SendEntryEmailModal,
+  SendEntryEmailPayload
+} from '../../components/send-entry-email-modal/send-entry-email-modal';
+import {
+  UploadEntryDocumentModal,
+  UploadEntryDocumentPayload
+} from '../../components/upload-entry-document-modal/upload-entry-document-modal';
 import { EntriesOfflineService } from '../../services/entries-offline.service';
 
 export type EntryStatus = 'Abierto' | 'Cerrado';
@@ -20,6 +27,9 @@ export interface LabEntry {
   createdAt: string;
   deliveryAt: string;
   synced?: boolean;
+  documentName?: string;
+  documentSizeKb?: number;
+  documentType?: string;
 }
 
 const DEFAULT_ENTRIES: LabEntry[] = [
@@ -83,12 +93,17 @@ const DEFAULT_ENTRIES: LabEntry[] = [
 @Component({
   selector: 'app-entries-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, EntryFormModal],
+  imports: [
+    CommonModule,
+    FormsModule,
+    EntryFormModal,
+    SendEntryEmailModal,
+    UploadEntryDocumentModal
+  ],
   templateUrl: './entries-page.html',
   styleUrl: './entries-page.css'
 })
 export class EntriesPage {
-  private readonly router = inject(Router);
   private readonly offlineService = inject(EntriesOfflineService);
 
   isOnline = this.offlineService.isOnline;
@@ -96,6 +111,8 @@ export class EntriesPage {
 
   searchQuery = signal('');
   isNewEntryModalOpen = signal(false);
+  selectedEmailEntry = signal<LabEntry | null>(null);
+  selectedDocumentEntry = signal<LabEntry | null>(null);
   cacheNotice = signal<string | null>(null);
 
   entries = signal<LabEntry[]>(
@@ -141,10 +158,6 @@ export class EntriesPage {
         item.status.toLowerCase().includes(query)
     );
   });
-
-  onLogout(): void {
-    this.router.navigate(['/login']);
-  }
 
   onNewEntry(): void {
     this.isNewEntryModalOpen.set(true);
@@ -192,15 +205,67 @@ export class EntriesPage {
   }
 
   onAttachFile(entry: LabEntry): void {
+    this.selectedDocumentEntry.set(entry);
+  }
+
+  onCloseDocumentModal(): void {
+    this.selectedDocumentEntry.set(null);
+  }
+
+  onSaveEntryDocument(payload: UploadEntryDocumentPayload): void {
+    const onlineNow = this.isOnline();
+
     this.entries.update((list) =>
-      list.map((item) =>
-        item.orderNumber === entry.orderNumber ? { ...item, status: 'Cerrado' } : item
-      )
+      list.map((item) => {
+        if (item.orderNumber !== payload.orderNumber) return item;
+
+        const updated: LabEntry = {
+          ...item,
+          status: payload.closeEntry ? 'Cerrado' : item.status,
+          documentName: payload.fileName,
+          documentSizeKb: payload.fileSizeKb,
+          documentType: payload.documentType,
+          synced: onlineNow
+        };
+
+        if (!onlineNow) {
+          this.offlineService.queuePendingEntry(updated);
+        }
+
+        return updated;
+      })
     );
+
+    this.cacheNotice.set(
+      onlineNow
+        ? `Documento "${payload.fileName}" guardado en la orden #${payload.orderNumber}.`
+        : `Sin conexión: documento "${payload.fileName}" guardado en caché para la orden #${payload.orderNumber}.`
+    );
+
+    this.selectedDocumentEntry.set(null);
   }
 
   onSendEntry(entry: LabEntry): void {
-    console.log('Enviar entrada:', entry.orderNumber, entry.patient);
+    this.selectedEmailEntry.set(entry);
+  }
+
+  onCloseEmailModal(): void {
+    this.selectedEmailEntry.set(null);
+  }
+
+  onConfirmSendEntryEmail(payload: SendEntryEmailPayload): void {
+    if (!this.isOnline()) {
+      this.cacheNotice.set(
+        `Sin conexión: el envío de la orden #${payload.orderNumber} a ${payload.recipientEmail} quedó guardado en caché para enviarse al volver el internet.`
+      );
+    } else {
+      console.log('Enviar entrada por correo:', payload);
+      this.cacheNotice.set(
+        `Datos de la orden #${payload.orderNumber} preparados/enviados a ${payload.recipientEmail}.`
+      );
+    }
+
+    this.selectedEmailEntry.set(null);
   }
 
   onDeleteEntry(orderNumber: number): void {

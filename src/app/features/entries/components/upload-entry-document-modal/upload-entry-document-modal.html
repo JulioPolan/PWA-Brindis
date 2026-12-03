@@ -1,0 +1,108 @@
+<div class="modal-backdrop" (click)="close.emit()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="modal-title">
+        Subir Documento del Paciente — Orden #{{ entry().orderNumber }}
+      </h2>
+      <button
+        type="button"
+        class="modal-close-btn"
+        aria-label="Cerrar modal"
+        (click)="close.emit()"
+      >
+        &times;
+      </button>
+    </div>
+
+    <form class="modal-body" (ngSubmit)="onSubmit()">
+      @if (errorMessage()) {
+        <div class="form-error">{{ errorMessage() }}</div>
+      }
+
+      <div class="patient-strip">
+        <div>
+          <span class="strip-label">Paciente:</span>
+          <strong>{{ entry().patient }}</strong>
+        </div>
+        <div>
+          <span class="strip-label">Estudio:</span>
+          <strong>{{ entry().study }}</strong>
+        </div>
+        <div>
+          <span class="strip-label">Estado actual:</span>
+          <strong>{{ entry().status }}</strong>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="documentType">Tipo de Documento</label>
+          <select
+            id="documentType"
+            class="form-control form-select"
+            [ngModel]="documentType()"
+            (ngModelChange)="documentType.set($event)"
+            name="documentType"
+          >
+            <option value="Resultado de Laboratorio (PDF)">Resultado de Laboratorio (PDF)</option>
+            <option value="Orden Médica">Orden Médica</option>
+            <option value="Consentimiento Informado">Consentimiento Informado</option>
+            <option value="Imagen / Evidencia">Imagen / Evidencia</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="patientDocFile">Archivo del Paciente (PDF o Imagen)</label>
+          <input
+            id="patientDocFile"
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp"
+            class="form-file"
+            (change)="onFileSelected($event)"
+          />
+        </div>
+      </div>
+
+      @if (selectedFileName(); as docName) {
+        <div class="selected-file-box">
+          <span class="file-name">{{ docName }}</span>
+          @if (selectedFileSizeKb() > 0) {
+            <span class="file-meta">{{ selectedFileSizeKb() }} KB</span>
+          }
+        </div>
+      }
+
+      <div class="form-group notes-group">
+        <label for="docNotes">Observaciones del Documento</label>
+        <textarea
+          id="docNotes"
+          rows="3"
+          class="form-control form-textarea"
+          placeholder="Notas adicionales para el expediente o envío al paciente..."
+          [ngModel]="notes()"
+          (ngModelChange)="notes.set($event)"
+          name="notes"
+        ></textarea>
+      </div>
+
+      <label class="checkbox-row">
+        <input
+          type="checkbox"
+          [ngModel]="closeEntry()"
+          (ngModelChange)="closeEntry.set($event)"
+          name="closeEntry"
+        />
+        <span>Marcar la entrada como <strong>Cerrado</strong> al guardar el documento</span>
+      </label>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" (click)="close.emit()">
+          Cancelar
+        </button>
+        <button type="submit" class="btn-upload-submit">
+          Guardar Documento
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
