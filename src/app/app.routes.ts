@@ -6,6 +6,7 @@ import { PatientsPage } from './features/patients/pages/patients-page/patients-p
 import { DoctorsPage } from './features/doctors/pages/doctors-page/doctors-page';
 import { StudiesPage } from './features/studies/pages/studies-page/studies-page';
 import { UsersPage } from './features/users/pages/users-page/users-page';
+import { roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -13,6 +14,7 @@ export const routes: Routes = [
   {
     path: '',
     component: MainLayout,
+    canActivate: [roleGuard],
     children: [
       { path: 'entries', component: EntriesPage },
       { path: 'patients', component: PatientsPage },
