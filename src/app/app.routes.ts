@@ -18,9 +18,19 @@ export const routes: Routes = [
     children: [
       { path: 'entries', component: EntriesPage },
       { path: 'patients', component: PatientsPage },
-      { path: 'doctors', component: DoctorsPage },
+      {
+        path: 'doctors',
+        component: DoctorsPage,
+        canActivate: [roleGuard],
+        data: { roles: ['admin'] }
+      },
       { path: 'studies', component: StudiesPage },
-      { path: 'users', component: UsersPage }
+      {
+        path: 'users',
+        component: UsersPage,
+        canActivate: [roleGuard],
+        data: { roles: ['admin'] }
+      }
     ]
   }
 ];

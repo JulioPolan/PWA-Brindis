@@ -5,6 +5,7 @@ import { LabEntry } from '../../pages/entries-page/entries-page';
 
 export interface UploadEntryDocumentPayload {
   orderNumber: number;
+  file?: File;
   fileName: string;
   fileSizeKb: number;
   mimeType: string;
@@ -28,6 +29,7 @@ export class UploadEntryDocumentModal {
   documentType = signal('Resultado de Laboratorio (PDF)');
   notes = signal('');
   closeEntry = signal(true);
+  selectedFile = signal<File | null>(null);
   selectedFileName = signal<string | null>(null);
   selectedFileSizeKb = signal<number>(0);
   selectedMimeType = signal<string>('application/pdf');
@@ -41,6 +43,7 @@ export class UploadEntryDocumentModal {
       this.errorMessage.set(null);
       this.notes.set('');
       this.closeEntry.set(true);
+      this.selectedFile.set(null);
       this.selectedFileName.set(current.documentName ?? null);
       this.selectedFileSizeKb.set(current.documentSizeKb ?? 0);
       this.selectedMimeType.set('application/pdf');
@@ -72,6 +75,7 @@ export class UploadEntryDocumentModal {
       return;
     }
 
+    this.selectedFile.set(file);
     this.selectedFileName.set(file.name);
     this.selectedFileSizeKb.set(Math.max(1, Math.round(file.size / 1024)));
     this.selectedMimeType.set(file.type || 'application/octet-stream');
@@ -86,6 +90,7 @@ export class UploadEntryDocumentModal {
 
     this.upload.emit({
       orderNumber: this.entry().orderNumber,
+      file: this.selectedFile() ?? undefined,
       fileName,
       fileSizeKb: this.selectedFileSizeKb(),
       mimeType: this.selectedMimeType(),

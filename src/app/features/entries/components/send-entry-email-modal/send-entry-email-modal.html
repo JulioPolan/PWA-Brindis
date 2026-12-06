@@ -45,6 +45,12 @@
           <span class="summary-label">Entrega</span>
           <span class="summary-value">{{ entry().deliveryAt }}</span>
         </div>
+        @if (entry().documentName) {
+          <div class="summary-item">
+            <span class="summary-label">Documento</span>
+            <span class="summary-value">{{ entry().documentName }}</span>
+          </div>
+        }
       </div>
 
       <div class="form-grid-2">

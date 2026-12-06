@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -7,6 +7,78 @@ import {
   PatientFormPayload,
   PatientRecord
 } from '../../components/patient-form-modal/patient-form-modal';
+import { SupabaseService } from '../../../../shared/services/supabase.service';
+import { NetworkStatusService } from '../../../../shared/services/network-status.service';
+import { IndexedDbService } from '../../../../shared/services/indexed-db.service';
+
+const DEFAULT_PATIENTS: PatientRecord[] = [
+  {
+    id: 1,
+    maternalLastName: 'Jard',
+    paternalLastName: 'Axston',
+    firstName: 'Burch Castro',
+    birthDate: '1969-03-15',
+    age: 57,
+    gender: 'Masculino'
+  },
+  {
+    id: 2,
+    maternalLastName: 'Lucian',
+    paternalLastName: 'Shewon',
+    firstName: 'Ulrika Eke',
+    birthDate: '1973-07-22',
+    age: 53,
+    gender: 'Femenino'
+  },
+  {
+    id: 3,
+    maternalLastName: 'Tanney',
+    paternalLastName: 'Cropton',
+    firstName: 'Stacee Wellan',
+    birthDate: '1950-11-05',
+    age: 76,
+    gender: 'Femenino'
+  },
+  {
+    id: 4,
+    maternalLastName: 'Merrick',
+    paternalLastName: 'Ezele',
+    firstName: 'Fulanito Detal',
+    birthDate: '1984-02-14',
+    age: 42,
+    gender: 'Masculino'
+  },
+  {
+    id: 5,
+    maternalLastName: 'Tove',
+    paternalLastName: 'Bruins',
+    firstName: 'Nissie Pentony',
+    birthDate: '1994-09-30',
+    age: 32,
+    gender: 'Masculino'
+  }
+];
+
+function normalizeGender(gender: unknown): 'Masculino' | 'Femenino' | 'Sin Definir' {
+  const val = typeof gender === 'string' ? gender.trim().toLowerCase() : '';
+  if (val === 'femenino' || val === 'f' || val === 'female') return 'Femenino';
+  if (val === 'masculino' || val === 'm' || val === 'male') return 'Masculino';
+  return 'Sin Definir';
+}
+
+function calculateAgeFromBirthDate(birthDateStr: string): number {
+  if (!birthDateStr) return 0;
+  const cleanDate = birthDateStr.slice(0, 10);
+  const birth = new Date(`${cleanDate}T00:00:00`);
+  if (Number.isNaN(birth.getTime())) return 0;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+    age--;
+  }
+  return Math.max(0, age);
+}
 
 @Component({
   selector: 'app-patients-page',
@@ -17,84 +89,133 @@ import {
 })
 export class PatientsPage {
   private readonly router = inject(Router);
+  private readonly supabaseService = inject(SupabaseService);
+  private readonly networkStatus = inject(NetworkStatusService);
+  private readonly indexedDb = inject(IndexedDbService);
 
+  private isHydrated = false;
+  private wasOffline = false;
+  private uuidByPatientLocalId = new Map<number, string>();
+
+  isOnline = this.networkStatus.isOnline;
   searchQuery = signal('');
+  isLoading = signal(false);
   isModalOpen = signal(false);
   selectedPatient = signal<PatientRecord | null>(null);
+  cacheNotice = signal<string | null>(null);
+  patients = signal<PatientRecord[]>([]);
 
-  patients = signal<PatientRecord[]>([
-    {
-      id: 1,
-      maternalLastName: 'Jard',
-      paternalLastName: 'Axston',
-      firstName: 'Burch Castro',
-      birthDate: '1969-03-15',
-      age: 57,
-      gender: 'Masculino'
-    },
-    {
-      id: 2,
-      maternalLastName: 'Lucian',
-      paternalLastName: 'Shewon',
-      firstName: 'Ulrika Eke',
-      birthDate: '1973-07-22',
-      age: 53,
-      gender: 'Femenino'
-    },
-    {
-      id: 3,
-      maternalLastName: 'Tanney',
-      paternalLastName: 'Cropton',
-      firstName: 'Stacee Wellan',
-      birthDate: '1950-11-05',
-      age: 76,
-      gender: 'Femenino'
-    },
-    {
-      id: 4,
-      maternalLastName: 'Merrick',
-      paternalLastName: 'Ezele',
-      firstName: 'Fulanito Detal',
-      birthDate: '1984-02-14',
-      age: 42,
-      gender: 'Masculino'
-    },
-    {
-      id: 5,
-      maternalLastName: 'Tove',
-      paternalLastName: 'Bruins',
-      firstName: 'Nissie Pentony',
-      birthDate: '1994-09-30',
-      age: 32,
-      gender: 'Masculino'
-    }
-  ]);
+  constructor() {
+    void this.loadPatients();
+
+    effect(() => {
+      const current = this.patients();
+      if (!this.isHydrated) {
+        return;
+      }
+      void this.indexedDb.replaceAll('patients', current);
+    });
+
+    effect(() => {
+      const online = this.isOnline();
+      if (online && this.wasOffline) {
+        this.wasOffline = false;
+        void this.loadPatients(true);
+      } else if (!online) {
+        this.wasOffline = true;
+      }
+    });
+  }
 
   filteredPatients = computed(() => {
     const q = this.searchQuery().trim().toLowerCase();
     if (!q) return this.patients();
 
-    return this.patients().filter(
-      (p) =>
-        String(p.id).includes(q) ||
+    return this.patients().filter((p) => {
+      const idText = String(p.id).toLowerCase();
+      return (
+        idText.includes(q) ||
         p.maternalLastName.toLowerCase().includes(q) ||
         p.paternalLastName.toLowerCase().includes(q) ||
         p.firstName.toLowerCase().includes(q) ||
-        p.birthDate.includes(q) ||
+        p.birthDate.toLowerCase().includes(q) ||
         p.gender.toLowerCase().includes(q)
-    );
+      );
+    });
   });
 
-  private calculateAge(birthDateStr: string): number {
-    const birth = new Date(birthDateStr + 'T00:00:00');
-    if (isNaN(birth.getTime())) return 0;
-    const today = new Date();
-    let age = today.getFullYear() - birth.getFullYear();
-    const m = today.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-      age--;
+  async loadPatients(fromReconnect = false): Promise<void> {
+    this.isLoading.set(true);
+
+    try {
+      const client = this.supabaseService.getClient() as any;
+
+      if (this.isOnline() && client) {
+        const { data, error } = await client
+          .from('patients')
+          .select(
+            'id, paternal_last_name, maternal_last_name, first_name, birth_date, gender, phone, email'
+          )
+          .order('created_at', { ascending: true });
+
+        if (error) {
+          throw error;
+        }
+
+        const rawRows: any[] = Array.isArray(data) ? data : [];
+        this.uuidByPatientLocalId.clear();
+
+        const mapped: PatientRecord[] = rawRows.map((row, index) => {
+          const numericId = index + 1;
+          const uuid = typeof row?.id === 'string' ? row.id : '';
+          if (uuid) {
+            this.uuidByPatientLocalId.set(numericId, uuid);
+          }
+
+          const birthDate = typeof row?.birth_date === 'string' ? row.birth_date.slice(0, 10) : '';
+
+          return {
+            id: numericId,
+            maternalLastName:
+              typeof row?.maternal_last_name === 'string' ? row.maternal_last_name.trim() : '',
+            paternalLastName:
+              typeof row?.paternal_last_name === 'string' ? row.paternal_last_name.trim() : '',
+            firstName:
+              typeof row?.first_name === 'string' && row.first_name.trim()
+                ? row.first_name.trim()
+                : 'Sin nombre',
+            birthDate,
+            age: calculateAgeFromBirthDate(birthDate),
+            gender: normalizeGender(row?.gender),
+            phone: typeof row?.phone === 'string' && row.phone.trim() ? row.phone.trim() : undefined,
+            email: typeof row?.email === 'string' && row.email.trim() ? row.email.trim() : undefined
+          };
+        });
+
+        this.patients.set(mapped);
+        if (fromReconnect) {
+          this.cacheNotice.set('Conexión restaurada: lista de pacientes actualizada desde Supabase.');
+        }
+        return;
+      }
+
+      await this.loadFallbackPatients();
+    } catch {
+      await this.loadFallbackPatients();
+      if (this.isOnline()) {
+        this.cacheNotice.set(
+          'No se pudieron cargar los pacientes desde Supabase; mostrando respaldo en caché local.'
+        );
+      }
+    } finally {
+      this.isHydrated = true;
+      this.isLoading.set(false);
     }
-    return Math.max(0, age);
+  }
+
+  private async loadFallbackPatients(): Promise<void> {
+    const cached = await this.indexedDb.getAll<PatientRecord>('patients');
+    this.patients.set(cached.length > 0 ? cached : DEFAULT_PATIENTS);
   }
 
   onLogout(): void {
@@ -116,10 +237,35 @@ export class PatientsPage {
     this.selectedPatient.set(null);
   }
 
-  onSavePatient(payload: PatientFormPayload): void {
-    const computedAge = this.calculateAge(payload.birthDate);
+  async onSavePatient(payload: PatientFormPayload): Promise<void> {
+    const computedAge = calculateAgeFromBirthDate(payload.birthDate);
+    const client = this.supabaseService.getClient() as any;
+
+    const dbPatientPayload = {
+      paternal_last_name: payload.paternalLastName.trim() || null,
+      maternal_last_name: payload.maternalLastName.trim() || null,
+      first_name: payload.firstName.trim() || null,
+      birth_date: payload.birthDate || null,
+      gender: payload.gender,
+      phone: payload.phone.trim() || null,
+      email: payload.email.trim() || null
+    };
 
     if (payload.id != null) {
+      const patientUuid = this.uuidByPatientLocalId.get(payload.id);
+
+      if (this.isOnline() && client && patientUuid) {
+        const { error: updateError } = await client
+          .from('patients')
+          .update(dbPatientPayload)
+          .eq('id', patientUuid);
+
+        if (updateError) {
+          this.cacheNotice.set(`No se pudo actualizar el paciente: ${updateError.message}`);
+          return;
+        }
+      }
+
       this.patients.update((list) =>
         list.map((item) =>
           item.id === payload.id
@@ -137,9 +283,34 @@ export class PatientsPage {
             : item
         )
       );
+
+      this.cacheNotice.set('Paciente actualizado correctamente.');
     } else {
       const nextId =
-        this.patients().reduce((max, item) => Math.max(max, item.id), 0) + 1;
+        this.patients().reduce(
+          (max, item) => Math.max(max, typeof item.id === 'number' ? item.id : 0),
+          0
+        ) + 1;
+
+      if (this.isOnline() && client) {
+        const { data: inserted, error: insertError } = await client
+          .from('patients')
+          .insert(dbPatientPayload)
+          .select('id')
+          .single();
+
+        if (insertError) {
+          this.cacheNotice.set(
+            `No se pudo registrar el paciente en Supabase: ${insertError.message}`
+          );
+          return;
+        }
+
+        const createdUuid = typeof inserted?.id === 'string' ? inserted.id : '';
+        if (createdUuid) {
+          this.uuidByPatientLocalId.set(nextId, createdUuid);
+        }
+      }
 
       this.patients.update((list) => [
         ...list,
@@ -155,12 +326,72 @@ export class PatientsPage {
           email: payload.email
         }
       ]);
+
+      this.cacheNotice.set('Paciente registrado correctamente.');
     }
 
+    await this.indexedDb.replaceAll('patients', this.patients());
     this.onCloseModal();
   }
 
-  onDeletePatient(id: number): void {
-    this.patients.update((list) => list.filter((p) => p.id !== id));
+  async onDeletePatient(patient: PatientRecord): Promise<void> {
+    const fullName = [patient.firstName, patient.paternalLastName, patient.maternalLastName]
+      .filter(Boolean)
+      .join(' ');
+
+    if (typeof window !== 'undefined') {
+      const confirmed = window.confirm(`¿Seguro que deseas eliminar al paciente "${fullName}"?`);
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    const client = this.supabaseService.getClient() as any;
+    const patientUuid = this.uuidByPatientLocalId.get(patient.id);
+
+    if (this.isOnline() && client && patientUuid) {
+      try {
+        const { error: relError } = await client
+          .from('doctor_patients')
+          .delete()
+          .eq('patient_id', patientUuid);
+
+        if (relError) {
+          this.cacheNotice.set(
+            `No se pudo eliminar la relación en doctor_patients: ${relError.message}`
+          );
+          return;
+        }
+
+        const { error: patientError } = await client
+          .from('patients')
+          .delete()
+          .eq('id', patientUuid);
+
+        if (patientError) {
+          this.cacheNotice.set(
+            `No se pudo eliminar el paciente en Supabase: ${patientError.message}`
+          );
+          return;
+        }
+
+        this.uuidByPatientLocalId.delete(patient.id);
+        this.patients.update((list) => list.filter((p) => p.id !== patient.id));
+        await this.indexedDb.delete('patients', patient.id);
+        this.cacheNotice.set(`Paciente "${fullName}" eliminado correctamente.`);
+        return;
+      } catch {
+        this.cacheNotice.set('Error de conexión al intentar eliminar el paciente en Supabase.');
+        return;
+      }
+    }
+
+    this.patients.update((list) => list.filter((p) => p.id !== patient.id));
+    await this.indexedDb.delete('patients', patient.id);
+    this.cacheNotice.set(
+      this.isOnline()
+        ? `Paciente "${fullName}" eliminado de la lista y caché local.`
+        : `Sin conexión: paciente "${fullName}" eliminado de la caché local.`
+    );
   }
 }

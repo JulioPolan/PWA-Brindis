@@ -6,10 +6,15 @@ import { LabEntry } from '../../pages/entries-page/entries-page';
 export interface SendEntryEmailPayload {
   orderNumber: number;
   patientName: string;
+  studyName: string;
+  status: string;
+  createdAt: string;
+  deliveryAt: string;
   recipientEmail: string;
   subject: string;
   message: string;
   includeEntrySummary: boolean;
+  documentName?: string;
 }
 
 @Component({
@@ -68,10 +73,15 @@ export class SendEntryEmailModal {
     this.send.emit({
       orderNumber: currentEntry.orderNumber,
       patientName: currentEntry.patient,
+      studyName: currentEntry.study,
+      status: currentEntry.status,
+      createdAt: currentEntry.createdAt,
+      deliveryAt: currentEntry.deliveryAt,
       recipientEmail: email,
       subject: mailSubject,
       message: mailBody,
-      includeEntrySummary: this.includeEntrySummary()
+      includeEntrySummary: this.includeEntrySummary(),
+      documentName: currentEntry.documentName
     });
   }
 }
