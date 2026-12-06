@@ -3,10 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
+  DoctorOption,
   PatientFormModal,
   PatientFormPayload,
   PatientRecord
 } from '../../components/patient-form-modal/patient-form-modal';
+import { AuthService } from '../../../../features/auth/services/auth.service';
 import { SupabaseService } from '../../../../shared/services/supabase.service';
 import { NetworkStatusService } from '../../../../shared/services/network-status.service';
 import { IndexedDbService } from '../../../../shared/services/indexed-db.service';
@@ -19,7 +21,8 @@ const DEFAULT_PATIENTS: PatientRecord[] = [
     firstName: 'Burch Castro',
     birthDate: '1969-03-15',
     age: 57,
-    gender: 'Masculino'
+    gender: 'Masculino',
+    doctorId: null
   },
   {
     id: 2,
@@ -28,7 +31,8 @@ const DEFAULT_PATIENTS: PatientRecord[] = [
     firstName: 'Ulrika Eke',
     birthDate: '1973-07-22',
     age: 53,
-    gender: 'Femenino'
+    gender: 'Femenino',
+    doctorId: null
   },
   {
     id: 3,
@@ -37,7 +41,8 @@ const DEFAULT_PATIENTS: PatientRecord[] = [
     firstName: 'Stacee Wellan',
     birthDate: '1950-11-05',
     age: 76,
-    gender: 'Femenino'
+    gender: 'Femenino',
+    doctorId: null
   },
   {
     id: 4,
@@ -46,7 +51,8 @@ const DEFAULT_PATIENTS: PatientRecord[] = [
     firstName: 'Fulanito Detal',
     birthDate: '1984-02-14',
     age: 42,
-    gender: 'Masculino'
+    gender: 'Masculino',
+    doctorId: null
   },
   {
     id: 5,
@@ -55,7 +61,8 @@ const DEFAULT_PATIENTS: PatientRecord[] = [
     firstName: 'Nissie Pentony',
     birthDate: '1994-09-30',
     age: 32,
-    gender: 'Masculino'
+    gender: 'Masculino',
+    doctorId: null
   }
 ];
 
@@ -64,6 +71,19 @@ function normalizeGender(gender: unknown): 'Masculino' | 'Femenino' | 'Sin Defin
   if (val === 'femenino' || val === 'f' || val === 'female') return 'Femenino';
   if (val === 'masculino' || val === 'm' || val === 'male') return 'Masculino';
   return 'Sin Definir';
+}
+
+function normalizeRole(role?: string | null): string {
+  return String(role ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function isDoctorRole(role?: string | null): boolean {
+  const clean = normalizeRole(role);
+  return clean === 'medico' || clean === 'doctor';
 }
 
 function calculateAgeFromBirthDate(birthDateStr: string): number {
@@ -89,6 +109,7 @@ function calculateAgeFromBirthDate(birthDateStr: string): number {
 })
 export class PatientsPage {
   private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
   private readonly supabaseService = inject(SupabaseService);
   private readonly networkStatus = inject(NetworkStatusService);
   private readonly indexedDb = inject(IndexedDbService);
@@ -104,9 +125,19 @@ export class PatientsPage {
   selectedPatient = signal<PatientRecord | null>(null);
   cacheNotice = signal<string | null>(null);
   patients = signal<PatientRecord[]>([]);
+  doctors = signal<DoctorOption[]>([]);
+
+  get isDoctor(): boolean {
+    return isDoctorRole(this.authService.currentUser()?.role);
+  }
+
+  get canCreatePatient(): boolean {
+    return !this.isDoctor;
+  }
 
   constructor() {
     void this.loadPatients();
+    void this.loadDoctors();
 
     effect(() => {
       const current = this.patients();
@@ -121,6 +152,7 @@ export class PatientsPage {
       if (online && this.wasOffline) {
         this.wasOffline = false;
         void this.loadPatients(true);
+        void this.loadDoctors();
       } else if (!online) {
         this.wasOffline = true;
       }
@@ -144,19 +176,64 @@ export class PatientsPage {
     });
   });
 
+  async loadDoctors(): Promise<void> {
+    const client = this.supabaseService.getClient() as any;
+    if (!this.isOnline() || !client) {
+      return;
+    }
+
+    try {
+      const { data, error } = await client
+        .from('users')
+        .select('id, full_name, username, email, role, is_active')
+        .order('full_name', { ascending: true });
+
+      if (error || !Array.isArray(data)) {
+        return;
+      }
+
+      const doctorOptions: DoctorOption[] = data
+        .filter((u: any) => {
+          if (!u?.id) return false;
+          if (u.is_active === false) return false;
+          return isDoctorRole(u.role);
+        })
+        .map((u: any) => ({
+          id: String(u.id),
+          name:
+            (typeof u.full_name === 'string' && u.full_name.trim()) ||
+            (typeof u.username === 'string' && u.username.trim()) ||
+            (typeof u.email === 'string' && u.email.trim()) ||
+            String(u.id)
+        }));
+
+      this.doctors.set(doctorOptions);
+    } catch {
+      // Si falla la carga de doctores, se mantiene la lista vacía sin romper la vista
+    }
+  }
+
   async loadPatients(fromReconnect = false): Promise<void> {
     this.isLoading.set(true);
 
     try {
       const client = this.supabaseService.getClient() as any;
+      const currentUser = this.authService.currentUser();
+      const filterByDoctor = isDoctorRole(currentUser?.role) && Boolean(currentUser?.id);
 
       if (this.isOnline() && client) {
-        const { data, error } = await client
+        let query = client
           .from('patients')
           .select(
-            'id, paternal_last_name, maternal_last_name, first_name, birth_date, gender, phone, email'
+            'id, paternal_last_name, maternal_last_name, first_name, birth_date, gender, phone, email, assigned_doctor_id'
           )
           .order('created_at', { ascending: true });
+
+        if (filterByDoctor && currentUser?.id) {
+          query = query.eq('assigned_doctor_id', currentUser.id);
+        }
+
+        const { data, error } = await query;
 
         if (error) {
           throw error;
@@ -187,6 +264,10 @@ export class PatientsPage {
             birthDate,
             age: calculateAgeFromBirthDate(birthDate),
             gender: normalizeGender(row?.gender),
+            doctorId:
+              typeof row?.assigned_doctor_id === 'string' && row.assigned_doctor_id.trim()
+                ? row.assigned_doctor_id.trim()
+                : null,
             phone: typeof row?.phone === 'string' && row.phone.trim() ? row.phone.trim() : undefined,
             email: typeof row?.email === 'string' && row.email.trim() ? row.email.trim() : undefined
           };
@@ -215,19 +296,33 @@ export class PatientsPage {
 
   private async loadFallbackPatients(): Promise<void> {
     const cached = await this.indexedDb.getAll<PatientRecord>('patients');
-    this.patients.set(cached.length > 0 ? cached : DEFAULT_PATIENTS);
+    const baseList = cached.length > 0 ? cached : DEFAULT_PATIENTS;
+    const currentUser = this.authService.currentUser();
+
+    if (isDoctorRole(currentUser?.role) && currentUser?.id) {
+      this.patients.set(baseList.filter((p) => p.doctorId === currentUser.id));
+      return;
+    }
+
+    this.patients.set(baseList);
   }
 
   onLogout(): void {
+    this.authService.logout();
     this.router.navigate(['/login']);
   }
 
   onNewPatient(): void {
+    if (this.isDoctor) {
+      return;
+    }
+    void this.loadDoctors();
     this.selectedPatient.set(null);
     this.isModalOpen.set(true);
   }
 
   onEditPatient(patient: PatientRecord): void {
+    void this.loadDoctors();
     this.selectedPatient.set({ ...patient });
     this.isModalOpen.set(true);
   }
@@ -240,6 +335,7 @@ export class PatientsPage {
   async onSavePatient(payload: PatientFormPayload): Promise<void> {
     const computedAge = calculateAgeFromBirthDate(payload.birthDate);
     const client = this.supabaseService.getClient() as any;
+    const doctorIdValue = payload.doctorId || null;
 
     const dbPatientPayload = {
       paternal_last_name: payload.paternalLastName.trim() || null,
@@ -248,7 +344,8 @@ export class PatientsPage {
       birth_date: payload.birthDate || null,
       gender: payload.gender,
       phone: payload.phone.trim() || null,
-      email: payload.email.trim() || null
+      email: payload.email.trim() || null,
+      assigned_doctor_id: doctorIdValue
     };
 
     if (payload.id != null) {
@@ -277,6 +374,7 @@ export class PatientsPage {
                 birthDate: payload.birthDate,
                 age: computedAge,
                 gender: payload.gender,
+                doctorId: doctorIdValue,
                 phone: payload.phone,
                 email: payload.email
               }
@@ -322,6 +420,7 @@ export class PatientsPage {
           birthDate: payload.birthDate,
           age: computedAge,
           gender: payload.gender,
+          doctorId: doctorIdValue,
           phone: payload.phone,
           email: payload.email
         }
@@ -351,18 +450,6 @@ export class PatientsPage {
 
     if (this.isOnline() && client && patientUuid) {
       try {
-        const { error: relError } = await client
-          .from('doctor_patients')
-          .delete()
-          .eq('patient_id', patientUuid);
-
-        if (relError) {
-          this.cacheNotice.set(
-            `No se pudo eliminar la relación en doctor_patients: ${relError.message}`
-          );
-          return;
-        }
-
         const { error: patientError } = await client
           .from('patients')
           .delete()

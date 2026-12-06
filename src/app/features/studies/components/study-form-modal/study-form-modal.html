@@ -30,6 +30,22 @@
           />
         </div>
 
+        <!-- Tipo de Estudio -->
+        <div class="field-group">
+          <label class="field-label" for="study-type">Tipo de Estudio</label>
+          <select
+            id="study-type"
+            name="studyType"
+            class="pill-field"
+            [ngModel]="studyType()"
+            (ngModelChange)="onStudyTypeChange($event)"
+          >
+            @for (typeOption of studyTypes; track typeOption) {
+              <option [value]="typeOption">{{ typeOption }}</option>
+            }
+          </select>
+        </div>
+
         <!-- ¿Es DICAM? -->
         <label class="checkbox-row">
           <input
@@ -37,7 +53,7 @@
             name="isDicam"
             class="dicam-checkbox"
             [ngModel]="isDicam()"
-            (ngModelChange)="isDicam.set($event)"
+            (ngModelChange)="onDicamChange($event)"
           />
           <span>¿Es DICAM?</span>
         </label>

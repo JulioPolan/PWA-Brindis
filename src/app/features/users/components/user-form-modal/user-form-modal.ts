@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SystemUser } from '../../pages/users-page/users-page';
 
-export type UserRole = 'admin' | 'laboratorista' | 'medico' | 'paciente';
+export type UserRole = 'admin' | 'laboratorista' | 'medico';
 
 export interface RoleOption {
   value: UserRole;
@@ -37,7 +37,6 @@ export class UserFormModal {
     { value: 'admin', label: 'Administrador' },
     { value: 'laboratorista', label: 'Laboratorista' },
     { value: 'medico', label: 'Médico' },
-    { value: 'paciente', label: 'Paciente' }
   ];
 
   paternalLastName = signal('');
@@ -90,8 +89,8 @@ export class UserFormModal {
     const contactPhone = this.phone().trim();
     const contactEmail = this.email().trim();
 
-    if (!paternal || !maternal || !name || !userLogin || !this.role()) {
-      this.errorMessage.set('Completa los apellidos, nombre, usuario y rol del sistema.');
+    if (!name || !userLogin || !this.role()) {
+      this.errorMessage.set('Completa al menos el nombre, usuario y rol del sistema.');
       return;
     }
 

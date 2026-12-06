@@ -10,10 +10,21 @@
     </div>
   </div>
 
+  @if (cacheNotice()) {
+    <div class="cache-notice" role="status">
+      <span>{{ cacheNotice() }}</span>
+      <button type="button" class="notice-close" (click)="cacheNotice.set(null)" aria-label="Cerrar aviso">
+        &times;
+      </button>
+    </div>
+  }
+
   <div class="toolbar">
-    <button type="button" class="btn-new" (click)="onNewStudy()">
-      Nuevo
-    </button>
+    @if (canManageStudies) {
+      <button type="button" class="btn-new" (click)="onNewStudy()">
+        Nuevo
+      </button>
+    }
 
     <div class="search-box">
       <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -34,48 +45,60 @@
       <thead>
         <tr>
           <th>Nombre</th>
+          <th>Tipo de Estudio</th>
           <th>Descripción</th>
           <th>Costo</th>
           <th>Tiempo de Analisis</th>
-          <th class="actions-col"></th>
+          @if (canManageStudies) {
+            <th class="actions-col"></th>
+          }
         </tr>
       </thead>
       <tbody>
         @for (study of filteredStudies(); track study.id) {
           <tr>
             <td>{{ study.name }}</td>
+            <td>{{ study.studyType }}</td>
             <td>{{ study.description }}</td>
             <td>{{ study.cost | currency:'USD':'symbol':'1.2-2' }}</td>
             <td>{{ study.analysisTime }}</td>
-            <td class="actions-cell">
-              <div class="action-buttons">
-                <button
-                  type="button"
-                  class="action-btn btn-edit"
-                  title="Editar estudio"
-                  (click)="onEditStudy(study)"
-                >
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>
-                  </svg>
-                </button>
+            @if (canManageStudies) {
+              <td class="actions-cell">
+                <div class="action-buttons">
+                  <button
+                    type="button"
+                    class="action-btn btn-edit"
+                    title="Editar estudio"
+                    (click)="onEditStudy(study)"
+                  >
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>
+                    </svg>
+                  </button>
 
-                <button
-                  type="button"
-                  class="action-btn btn-delete"
-                  title="Eliminar estudio"
-                  (click)="onDeleteStudy(study.id)"
-                >
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                    <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
-                  </svg>
-                </button>
-              </div>
-            </td>
+                  <button
+                    type="button"
+                    class="action-btn btn-delete"
+                    title="Eliminar estudio"
+                    (click)="onDeleteStudy(study.id)"
+                  >
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                      <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            }
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="empty-row">No se encontraron estudios.</td>
+            <td [attr.colspan]="canManageStudies ? 6 : 5" class="empty-row">
+              @if (isLoading()) {
+                Cargando estudios...
+              } @else {
+                No se encontraron estudios.
+              }
+            </td>
           </tr>
         }
       </tbody>
@@ -96,10 +119,12 @@
     </div>
   </div>
 
+  @if (canManageStudies) {
     <app-study-form-modal
-    [isOpen]="isModalOpen()"
-    [studyToEdit]="selectedStudy()"
-    (closeModal)="onCloseModal()"
-    (saveStudy)="onSaveStudy($event)"
+      [isOpen]="isModalOpen()"
+      [studyToEdit]="selectedStudy()"
+      (closeModal)="onCloseModal()"
+      (saveStudy)="onSaveStudy($event)"
     />
+  }
 </div>

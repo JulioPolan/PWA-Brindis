@@ -8,6 +8,15 @@
     <h1 class="page-title">Lista de Usuarios</h1>
   </div>
 
+  @if (cacheNotice()) {
+    <div class="cache-notice" role="status">
+      <span>{{ cacheNotice() }}</span>
+      <button type="button" class="notice-close" (click)="cacheNotice.set(null)" aria-label="Cerrar aviso">
+        &times;
+      </button>
+    </div>
+  }
+
   <div class="toolbar">
     <button type="button" class="btn-new" (click)="onNewUser()">
       Nuevo
@@ -81,7 +90,11 @@
         } @empty {
           <tr>
             <td colspan="6" class="empty-row">
-              No se encontraron usuarios que coincidan con la búsqueda.
+              @if (isLoading()) {
+                Cargando usuarios...
+              } @else {
+                No se encontraron usuarios que coincidan con la búsqueda.
+              }
             </td>
           </tr>
         }
@@ -99,7 +112,7 @@
     </div>
 
     <div class="pagination-info">
-      1 - {{ filteredUsers().length }} of {{ filteredUsers().length }} items
+      {{ filteredUsers().length > 0 ? 1 : 0 }} - {{ filteredUsers().length }} of {{ users().length }} items
     </div>
   </div>
 </div>

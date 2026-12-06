@@ -1,7 +1,7 @@
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
-export type StoreName = 'entries' | 'pending_entries' | 'patients';
+export type StoreName = 'entries' | 'pending_entries' | 'patients' | 'doctors' | 'studies' | 'users';
 
 @Injectable({
   providedIn: 'root'
@@ -10,7 +10,7 @@ export class IndexedDbService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
   private readonly dbName = 'exlabs_offline_db';
-  private readonly dbVersion = 2;
+  private readonly dbVersion = 5;
   private dbPromise: Promise<IDBDatabase> | null = null;
 
   private openDatabase(): Promise<IDBDatabase> {
@@ -38,6 +38,18 @@ export class IndexedDbService {
 
         if (!db.objectStoreNames.contains('patients')) {
           db.createObjectStore('patients', { keyPath: 'id' });
+        }
+
+        if (!db.objectStoreNames.contains('doctors')) {
+          db.createObjectStore('doctors', { keyPath: 'id' });
+        }
+
+        if (!db.objectStoreNames.contains('studies')) {
+          db.createObjectStore('studies', { keyPath: 'id' });
+        }
+
+        if (!db.objectStoreNames.contains('users')) {
+          db.createObjectStore('users', { keyPath: 'id' });
         }
       };
 

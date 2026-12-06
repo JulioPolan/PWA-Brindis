@@ -1,8 +1,21 @@
-import { Component, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  signal,
+  SimpleChanges
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 export type PatientGender = 'Masculino' | 'Femenino' | 'Sin Definir';
+
+export interface DoctorOption {
+  id: string;
+  name: string;
+}
 
 export interface PatientRecord {
   id: number;
@@ -12,6 +25,7 @@ export interface PatientRecord {
   birthDate: string; // YYYY-MM-DD
   age: number;
   gender: PatientGender;
+  doctorId?: string | null;
   phone?: string;
   email?: string;
 }
@@ -23,6 +37,7 @@ export interface PatientFormPayload {
   firstName: string;
   birthDate: string;
   gender: PatientGender;
+  doctorId: string | null;
   phone: string;
   email: string;
 }
@@ -37,6 +52,7 @@ export interface PatientFormPayload {
 export class PatientFormModal implements OnChanges {
   @Input() isOpen = false;
   @Input() patientToEdit: PatientRecord | null = null;
+  @Input() doctors: DoctorOption[] = [];
 
   @Output() closeModal = new EventEmitter<void>();
   @Output() savePatient = new EventEmitter<PatientFormPayload>();
@@ -46,6 +62,7 @@ export class PatientFormModal implements OnChanges {
   firstName = '';
   birthDate = '';
   gender: PatientGender | '' = '';
+  doctorId = '';
   phone = '';
   email = '';
 
@@ -72,6 +89,7 @@ export class PatientFormModal implements OnChanges {
       this.firstName = this.patientToEdit.firstName;
       this.birthDate = this.patientToEdit.birthDate;
       this.gender = this.patientToEdit.gender;
+      this.doctorId = this.patientToEdit.doctorId ?? '';
       this.phone = this.patientToEdit.phone ?? '';
       this.email = this.patientToEdit.email ?? '';
     } else {
@@ -80,6 +98,7 @@ export class PatientFormModal implements OnChanges {
       this.firstName = '';
       this.birthDate = '';
       this.gender = '';
+      this.doctorId = '';
       this.phone = '';
       this.email = '';
     }
@@ -113,6 +132,7 @@ export class PatientFormModal implements OnChanges {
       firstName: this.firstName.trim(),
       birthDate: this.birthDate,
       gender: this.gender,
+      doctorId: this.doctorId.trim() ? this.doctorId.trim() : null,
       phone: this.phone.trim(),
       email: this.email.trim()
     });

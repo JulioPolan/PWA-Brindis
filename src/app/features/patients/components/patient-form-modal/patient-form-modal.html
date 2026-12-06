@@ -78,6 +78,21 @@
           </div>
         </div>
 
+        <div class="field-group">
+          <label for="doctorSelect" class="field-label">Doctor Asignado</label>
+          <select
+            id="doctorSelect"
+            class="pill-field"
+            [(ngModel)]="doctorId"
+            name="doctorId"
+          >
+            <option value="">--- Sin asignar ---</option>
+            @for (doc of doctors; track doc.id) {
+              <option [value]="doc.id">{{ doc.name }}</option>
+            }
+          </select>
+        </div>
+
         <div class="contact-section">
           <h3 class="section-title">Información de Contacto</h3>
 

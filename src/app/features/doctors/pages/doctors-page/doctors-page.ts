@@ -1,10 +1,12 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DoctorFormModal } from '../../components/doctor-form-modal/doctor-form-modal';
+import { SupabaseService } from '../../../../shared/services/supabase.service';
+import { NetworkStatusService } from '../../../../shared/services/network-status.service';
+import { IndexedDbService } from '../../../../shared/services/indexed-db.service';
 
 export interface Doctor {
-  id: number;
+  id: string;
   maternalLastName: string;
   paternalLastName: string;
   firstName: string;
@@ -12,60 +14,91 @@ export interface Doctor {
   phone: string;
 }
 
+function isDoctorRole(role?: string | null): boolean {
+  const clean = String(role ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return clean === 'medico';
+}
+
+function splitFullName(fullName?: string | null, fallback?: string | null): {
+  firstName: string;
+  paternalLastName: string;
+  maternalLastName: string;
+} {
+  const raw = (typeof fullName === 'string' && fullName.trim()) ||
+    (typeof fallback === 'string' && fallback.trim()) ||
+    'Sin nombre';
+
+  const parts = raw.split(/\s+/).filter(Boolean);
+
+  if (parts.length === 1) {
+    return {
+      firstName: parts[0],
+      paternalLastName: '',
+      maternalLastName: ''
+    };
+  }
+
+  if (parts.length === 2) {
+    return {
+      firstName: parts[0],
+      paternalLastName: parts[1],
+      maternalLastName: ''
+    };
+  }
+
+  return {
+    firstName: parts.slice(0, -2).join(' '),
+    paternalLastName: parts[parts.length - 2],
+    maternalLastName: parts[parts.length - 1]
+  };
+}
+
 @Component({
   selector: 'app-doctors-page',
-  imports: [CommonModule, FormsModule, DoctorFormModal],
+  standalone: true,
+  imports: [CommonModule, FormsModule],
   templateUrl: './doctors-page.html',
   styleUrl: './doctors-page.css',
 })
-
 export class DoctorsPage {
-  doctors = signal<Doctor[]>([
-    {
-      id: 1,
-      maternalLastName: 'Pearn',
-      paternalLastName: 'Druce',
-      firstName: 'Corenda',
-      email: 'cdruce0@buzzfeed.com',
-      phone: '(607) 2834435',
-    },
-    {
-      id: 2,
-      maternalLastName: 'Espine',
-      paternalLastName: 'Gason',
-      firstName: 'Nicolas',
-      email: 'ngason1@dyndns.org',
-      phone: '(571) 6431823',
-    },
-    {
-      id: 3,
-      maternalLastName: 'Redon',
-      paternalLastName: 'Toppas',
-      firstName: 'Gabe',
-      email: 'gtoppas2@networksolutions.com',
-      phone: '(572) 6258578',
-    },
-    {
-      id: 4,
-      maternalLastName: 'Manjin',
-      paternalLastName: 'Clyma',
-      firstName: 'Sawyere',
-      email: 'sclyma3@intel.com',
-      phone: '(977) 8289772',
-    },
-    {
-      id: 5,
-      maternalLastName: 'Riddall',
-      paternalLastName: 'Scholard',
-      firstName: 'Gardener',
-      email: 'gscholard4@fastcompany.com',
-      phone: '(312) 5360125',
-    },
-  ]);
+  private readonly supabaseService = inject(SupabaseService);
+  private readonly networkStatus = inject(NetworkStatusService);
+  private readonly indexedDb = inject(IndexedDbService);
 
+  private isHydrated = false;
+  private wasOffline = false;
+
+  isOnline = this.networkStatus.isOnline;
   searchQuery = signal('');
-  isModalOpen = signal(false);
-  selectedDoctor = signal<Doctor | null>(null);
+  isLoading = signal(false);
+  cacheNotice = signal<string | null>(null);
+  doctors = signal<Doctor[]>([]);
+
+  constructor() {
+    void this.loadDoctors();
+
+    effect(() => {
+      const current = this.doctors();
+      if (!this.isHydrated) {
+        return;
+      }
+      void this.indexedDb.replaceAll('doctors', current);
+    });
+
+    effect(() => {
+      const online = this.isOnline();
+      if (online && this.wasOffline) {
+        this.wasOffline = false;
+        void this.loadDoctors(true);
+      } else if (!online) {
+        this.wasOffline = true;
+      }
+    });
+  }
 
   filteredDoctors = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
@@ -75,7 +108,6 @@ export class DoctorsPage {
 
     return this.doctors().filter(
       (doctor) =>
-        doctor.id.toString().includes(query) ||
         doctor.maternalLastName.toLowerCase().includes(query) ||
         doctor.paternalLastName.toLowerCase().includes(query) ||
         doctor.firstName.toLowerCase().includes(query) ||
@@ -84,53 +116,64 @@ export class DoctorsPage {
     );
   });
 
-  onNewDoctor(): void {
-    this.selectedDoctor.set(null);
-    this.isModalOpen.set(true);
-  }
+  async loadDoctors(fromReconnect = false): Promise<void> {
+    this.isLoading.set(true);
 
-  onEditDoctor(doctor: Doctor): void {
-    this.selectedDoctor.set({ ...doctor });
-    this.isModalOpen.set(true);
-  }
+    try {
+      const client = this.supabaseService.getClient() as any;
 
-  onDeleteDoctor(id: number): void {
-    this.doctors.update((list) => list.filter((doctor) => doctor.id !== id));
-  }
+      if (this.isOnline() && client) {
+        const { data, error } = await client
+          .from('users')
+          .select('id, full_name, username, email, phone, role, is_active')
+          .order('full_name', { ascending: true });
 
-  onSaveDoctor(doctorData: Omit<Doctor, 'id'> & { id?: number }): void {
-    if (doctorData.id != null) {
-      this.doctors.update((list) =>
-        list.map((item) =>
-          item.id === doctorData.id ? { ...(doctorData as Doctor) } : item
-        )
-      );
-    } else {
-      const nextId =
-        this.doctors().length > 0
-          ? Math.max(...this.doctors().map((d) => d.id)) + 1
-          : 1;
-      this.doctors.update((list) => [
-        ...list,
-        {
-          id: nextId,
-          maternalLastName: doctorData.maternalLastName,
-          paternalLastName: doctorData.paternalLastName,
-          firstName: doctorData.firstName,
-          email: doctorData.email,
-          phone: doctorData.phone,
-        },
-      ]);
+        if (error) {
+          throw error;
+        }
+
+        const rows = Array.isArray(data) ? data : [];
+        const mapped: Doctor[] = rows
+          .filter((u: any) => {
+            if (!u?.id) return false;
+            if (u.is_active === false) return false;
+            return isDoctorRole(u.role);
+          })
+          .map((u: any) => {
+            const names = splitFullName(u.full_name, u.username);
+            return {
+              id: String(u.id),
+              firstName: names.firstName,
+              paternalLastName: names.paternalLastName,
+              maternalLastName: names.maternalLastName,
+              email: typeof u.email === 'string' && u.email.trim() ? u.email.trim() : '-',
+              phone: typeof u.phone === 'string' && u.phone.trim() ? u.phone.trim() : '-'
+            };
+          });
+
+        this.doctors.set(mapped);
+        if (fromReconnect) {
+          this.cacheNotice.set('Conexión restaurada: lista de médicos actualizada desde Supabase.');
+        }
+        return;
+      }
+
+      await this.loadFallbackDoctors();
+    } catch {
+      await this.loadFallbackDoctors();
+      if (this.isOnline()) {
+        this.cacheNotice.set(
+          'No se pudieron cargar los médicos desde Supabase; mostrando respaldo en caché local.'
+        );
+      }
+    } finally {
+      this.isHydrated = true;
+      this.isLoading.set(false);
     }
-    this.onCloseModal();
   }
 
-  onCloseModal(): void {
-    this.isModalOpen.set(false);
-    this.selectedDoctor.set(null);
-  }
-
-  onLogout(): void {
-    console.log('Cerrar sesión');
+  private async loadFallbackDoctors(): Promise<void> {
+    const cached = await this.indexedDb.getAll<Doctor>('doctors');
+    this.doctors.set(cached);
   }
 }
