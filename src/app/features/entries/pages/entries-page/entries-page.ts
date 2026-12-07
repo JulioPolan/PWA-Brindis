@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import * as Sentry from '@sentry/angular';
 import {
   EntryFormModal,
   NewEntryPayload
@@ -179,6 +180,15 @@ export class EntriesPage {
         this.wasOffline = true;
       }
     });
+  }
+
+  public throwTestError(): void {
+    Sentry.logger.info(
+      Sentry.logger.fmt`User ${'sentry-test'} triggered test error button`,
+      { action: 'test_error_button_click' }
+    );
+    Sentry.metrics.count('test_counter', 1);
+    throw new Error('Sentry Test Error');
   }
 
   private filterEntriesForCurrentUser(list: LabEntry[]): LabEntry[] {
