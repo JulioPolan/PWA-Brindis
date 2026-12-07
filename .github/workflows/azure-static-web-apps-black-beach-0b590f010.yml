@@ -28,7 +28,7 @@ jobs:
           action: "upload"
           app_location: "/"
           api_location: ""
-          output_location: "dist/exlabs-web/browser"
+          output_location: "dist/exlabs-web"
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
