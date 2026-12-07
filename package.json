@@ -7,7 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "serve:ssr:exlabs-web": "node dist/exlabs-web/server/server.mjs"
+    "serve:ssr:exlabs-web": "node dist/exlabs-web/server/server.mjs",
+    "test:e2e:selenium": "tsx e2e/selenium/entries-system.test.ts"
   },
   "private": true,
   "packageManager": "npm@11.16.0",
@@ -32,8 +33,10 @@
     "@angular/compiler-cli": "^21.2.0",
     "@types/express": "^5.0.1",
     "@types/node": "^20.17.19",
+    "@types/selenium-webdriver": "^4.35.7",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
+    "selenium-webdriver": "^4.51.0",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"
   },
