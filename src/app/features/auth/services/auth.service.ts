@@ -13,6 +13,16 @@ export interface AuthUser {
   is_active: boolean;
 }
 
+interface VerifiedUserRow {
+  id: string;
+  full_name: string;
+  username: string;
+  email: string;
+  role: string;
+  phone?: string | null;
+  is_active: boolean;
+}
+
 const ALLOWED_ROLES: readonly AllowedRole[] = ['admin', 'medico'];
 const SESSION_STORAGE_KEY = 'exlabs_active_user';
 
@@ -33,7 +43,7 @@ export class AuthService {
   }
 
   async login(identifier: string, password: string): Promise<{ ok: boolean; message?: string }> {
-    const cleanIdentifier = identifier.trim().toLowerCase();
+    const cleanIdentifier = identifier.trim();
 
     if (!cleanIdentifier || !password) {
       return { ok: false, message: 'Ingresa tu usuario o correo y contraseña.' };
@@ -44,43 +54,36 @@ export class AuthService {
       return { ok: false, message: 'No se pudo inicializar la conexión en el navegador.' };
     }
 
-    const { data, error } = await client
-      .from('users')
-      .select('id, full_name, username, email, role, password_hash, is_active')
-      .or(`username.ilike.${cleanIdentifier},email.ilike.${cleanIdentifier}`)
-      .limit(1)
-      .maybeSingle();
+    const { data, error } = await client.rpc('verify_user_login', {
+      p_identifier: cleanIdentifier,
+      p_plain_password: password
+    });
 
     if (error) {
-      return { ok: false, message: 'Error al consultar el usuario en la base de datos.' };
+      return { ok: false, message: 'Error al validar las credenciales en la base de datos.' };
     }
 
-    if (!data) {
-      return { ok: false, message: 'Usuario o contraseña incorrectos.' };
+    const rows = Array.isArray(data) ? (data as VerifiedUserRow[]) : [];
+    const verifiedUser = rows[0];
+
+    if (!verifiedUser) {
+      return { ok: false, message: 'Usuario o contraseña incorrectos, o cuenta inactiva.' };
     }
 
-    if (data.is_active === false) {
-      return { ok: false, message: 'Tu cuenta está inactiva. Contacta al administrador.' };
-    }
-
-    if (!this.hasAllowedRole(data.role)) {
+    if (!this.hasAllowedRole(verifiedUser.role)) {
       return {
         ok: false,
         message: 'Acceso denegado: solo los roles admin y médico pueden iniciar sesión.'
       };
     }
 
-    if (!data.password_hash || data.password_hash !== password) {
-      return { ok: false, message: 'Usuario o contraseña incorrectos.' };
-    }
-
     const sessionUser: AuthUser = {
-      id: data.id,
-      full_name: data.full_name,
-      username: data.username,
-      email: data.email,
-      role: data.role,
-      is_active: data.is_active
+      id: verifiedUser.id,
+      full_name: verifiedUser.full_name,
+      username: verifiedUser.username,
+      email: verifiedUser.email,
+      role: verifiedUser.role,
+      is_active: verifiedUser.is_active
     };
 
     this.currentUser.set(sessionUser);

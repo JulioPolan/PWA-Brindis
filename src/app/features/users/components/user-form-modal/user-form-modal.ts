@@ -88,9 +88,20 @@ export class UserFormModal {
     const userLogin = this.username().trim();
     const contactPhone = this.phone().trim();
     const contactEmail = this.email().trim();
+    const cleanPassword = this.password().trim();
 
     if (!name || !userLogin || !this.role()) {
       this.errorMessage.set('Completa al menos el nombre, usuario y rol del sistema.');
+      return;
+    }
+
+    if (!this.user() && !cleanPassword) {
+      this.errorMessage.set('Asigna una contraseña para el nuevo usuario.');
+      return;
+    }
+
+    if (this.user() && this.isEditingPassword() && !cleanPassword) {
+      this.errorMessage.set('Ingresa la nueva contraseña o cancela la edición.');
       return;
     }
 
@@ -102,7 +113,7 @@ export class UserFormModal {
       role: this.role(),
       phone: contactPhone,
       email: contactEmail,
-      password: this.password().trim() || undefined
+      password: cleanPassword || undefined
     });
   }
 }
