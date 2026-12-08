@@ -28,6 +28,7 @@ export interface PatientRecord {
   doctorId?: string | null;
   phone?: string;
   email?: string;
+  password?: string;
 }
 
 export interface PatientFormPayload {
@@ -40,6 +41,7 @@ export interface PatientFormPayload {
   doctorId: string | null;
   phone: string;
   email: string;
+  password: string;
 }
 
 @Component({
@@ -65,6 +67,7 @@ export class PatientFormModal implements OnChanges {
   doctorId = '';
   phone = '';
   email = '';
+  password = '';
 
   validationError = signal<string | null>(null);
 
@@ -92,6 +95,7 @@ export class PatientFormModal implements OnChanges {
       this.doctorId = this.patientToEdit.doctorId ?? '';
       this.phone = this.patientToEdit.phone ?? '';
       this.email = this.patientToEdit.email ?? '';
+      this.password = this.patientToEdit.password ?? '';
     } else {
       this.paternalLastName = '';
       this.maternalLastName = '';
@@ -101,6 +105,7 @@ export class PatientFormModal implements OnChanges {
       this.doctorId = '';
       this.phone = '';
       this.email = '';
+      this.password = '';
     }
   }
 
@@ -124,6 +129,15 @@ export class PatientFormModal implements OnChanges {
       return;
     }
 
+    const trimmedPassword = this.password.trim();
+    const existingPassword = (this.patientToEdit?.password ?? '').trim();
+    const finalPassword = trimmedPassword || existingPassword;
+
+    if (!finalPassword) {
+      this.validationError.set('Asigna una contraseña para el paciente.');
+      return;
+    }
+
     this.validationError.set(null);
     this.savePatient.emit({
       id: this.patientToEdit?.id,
@@ -134,7 +148,8 @@ export class PatientFormModal implements OnChanges {
       gender: this.gender,
       doctorId: this.doctorId.trim() ? this.doctorId.trim() : null,
       phone: this.phone.trim(),
-      email: this.email.trim()
+      email: this.email.trim(),
+      password: finalPassword
     });
   }
 }

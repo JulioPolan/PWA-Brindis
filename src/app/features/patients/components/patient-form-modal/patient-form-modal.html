@@ -94,7 +94,7 @@
         </div>
 
         <div class="contact-section">
-          <h3 class="section-title">Información de Contacto</h3>
+          <h3 class="section-title">Información de Contacto y Acceso</h3>
 
           <div class="form-row-two">
             <div class="field-group">
@@ -120,6 +120,18 @@
                 name="email"
               />
             </div>
+          </div>
+
+          <div class="field-group">
+            <label for="passwordInput" class="field-label">Contraseña</label>
+            <input
+              id="passwordInput"
+              type="text"
+              class="pill-field"
+              placeholder="Asigna una contraseña para el paciente"
+              [(ngModel)]="password"
+              name="password"
+            />
           </div>
         </div>
 

@@ -225,7 +225,7 @@ export class PatientsPage {
         let query = client
           .from('patients')
           .select(
-            'id, paternal_last_name, maternal_last_name, first_name, birth_date, gender, phone, email, assigned_doctor_id'
+            'id, paternal_last_name, maternal_last_name, first_name, birth_date, gender, phone, email, password_hash, assigned_doctor_id'
           )
           .order('created_at', { ascending: true });
 
@@ -269,7 +269,11 @@ export class PatientsPage {
                 ? row.assigned_doctor_id.trim()
                 : null,
             phone: typeof row?.phone === 'string' && row.phone.trim() ? row.phone.trim() : undefined,
-            email: typeof row?.email === 'string' && row.email.trim() ? row.email.trim() : undefined
+            email: typeof row?.email === 'string' && row.email.trim() ? row.email.trim() : undefined,
+            password:
+              typeof row?.password_hash === 'string' && row.password_hash.trim()
+                ? row.password_hash.trim()
+                : undefined
           };
         });
 
@@ -336,6 +340,7 @@ export class PatientsPage {
     const computedAge = calculateAgeFromBirthDate(payload.birthDate);
     const client = this.supabaseService.getClient() as any;
     const doctorIdValue = payload.doctorId || null;
+    const passwordValue = payload.password.trim() || null;
 
     const dbPatientPayload = {
       paternal_last_name: payload.paternalLastName.trim() || null,
@@ -345,6 +350,7 @@ export class PatientsPage {
       gender: payload.gender,
       phone: payload.phone.trim() || null,
       email: payload.email.trim() || null,
+      password_hash: passwordValue,
       assigned_doctor_id: doctorIdValue
     };
 
@@ -376,7 +382,8 @@ export class PatientsPage {
                 gender: payload.gender,
                 doctorId: doctorIdValue,
                 phone: payload.phone,
-                email: payload.email
+                email: payload.email,
+                password: passwordValue ?? item.password
               }
             : item
         )
@@ -422,7 +429,8 @@ export class PatientsPage {
           gender: payload.gender,
           doctorId: doctorIdValue,
           phone: payload.phone,
-          email: payload.email
+          email: payload.email,
+          password: passwordValue ?? undefined
         }
       ]);
 
