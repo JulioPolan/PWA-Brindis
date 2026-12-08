@@ -1,6 +1,14 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  computed,
+  effect,
+  inject,
+  signal
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RealtimeChannel } from '@supabase/supabase-js';
 import {
   EntryFormModal,
   NewEntryPayload
@@ -17,6 +25,7 @@ import { IndexedDbService } from '../../../../shared/services/indexed-db.service
 import { NetworkStatusService } from '../../../../shared/services/network-status.service';
 import { SupabaseService } from '../../../../shared/services/supabase.service';
 import { AuthService } from '../../../auth/services/auth.service';
+
 export type EntryStatus = 'Abierto' | 'Cerrado';
 
 export interface LabEntry {
@@ -138,7 +147,7 @@ function normalizeStatus(status: string | null | undefined): EntryStatus {
   templateUrl: './entries-page.html',
   styleUrl: './entries-page.css'
 })
-export class EntriesPage {
+export class EntriesPage implements OnDestroy {
   private readonly supabaseService = inject(SupabaseService);
   private readonly networkStatus = inject(NetworkStatusService);
   private readonly indexedDb = inject(IndexedDbService);
@@ -146,6 +155,7 @@ export class EntriesPage {
 
   private isHydrated = false;
   private wasOffline = false;
+  private entriesChannel?: RealtimeChannel;
 
   isOnline = this.networkStatus.isOnline;
   pendingSyncCount = signal(0);
@@ -172,6 +182,14 @@ export class EntriesPage {
 
     effect(() => {
       const online = this.isOnline();
+      const client = this.supabaseService.getClient();
+
+      if (online && client) {
+        this.subscribeToEntriesRealtime();
+      } else if (!online) {
+        this.unsubscribeFromEntriesRealtime();
+      }
+
       if (online && this.wasOffline) {
         this.wasOffline = false;
         void this.loadEntries(true);
@@ -205,6 +223,80 @@ export class EntriesPage {
     });
   }
 
+  private mapRowToLabEntry(row: SupabaseEntryRow, fallbackOrder?: number): LabEntry {
+    return {
+      id: row.id,
+      orderNumber: row.order_number ?? fallbackOrder ?? 1,
+      study: row.study_name?.trim() || 'Sin estudio',
+      patient: row.patient_name?.trim() || 'Sin paciente',
+      age: row.patient_age ?? 0,
+      gender: row.patient_gender?.trim() || '',
+      status: normalizeStatus(row.status),
+      createdAt: formatDbTimestamp(row.created_at),
+      deliveryAt: formatDbTimestamp(row.delivery_at),
+      doctorId: row.doctor_id ?? undefined,
+      doctorName: row.doctor_name ?? undefined,
+      synced: true,
+      documentName: row.result_file_url ? row.result_file_url.split('/').pop() : undefined,
+      resultFileUrl: row.result_file_url ?? undefined
+    };
+  }
+
+  private upsertRealtimeEntry(row: SupabaseEntryRow): void {
+    const nextOrder =
+      this.entries().reduce((max, item) => Math.max(max, item.orderNumber), 0) + 1;
+    const incoming = this.mapRowToLabEntry(row, nextOrder);
+
+    this.entries.update((list) => {
+      const withoutDup = list.filter(
+        (item) =>
+          !(incoming.id && item.id === incoming.id) &&
+          item.orderNumber !== incoming.orderNumber
+      );
+      const merged = [...withoutDup, incoming].sort(
+        (a, b) => a.orderNumber - b.orderNumber
+      );
+      return this.filterEntriesForCurrentUser(merged);
+    });
+
+    this.cacheNotice.set(
+      `Nueva entrada #${incoming.orderNumber} recibida en tiempo real (${incoming.patient}).`
+    );
+  }
+
+  private subscribeToEntriesRealtime(): void {
+    const client = this.supabaseService.getClient();
+    if (!client || this.entriesChannel) {
+      return;
+    }
+
+    this.entriesChannel = client
+      .channel('public:entries-realtime')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'entries'
+        },
+        (payload) => {
+          const newRow = payload.new as SupabaseEntryRow | undefined;
+          if (newRow) {
+            this.upsertRealtimeEntry(newRow);
+          }
+        }
+      )
+      .subscribe();
+  }
+
+  private unsubscribeFromEntriesRealtime(): void {
+    const client = this.supabaseService.getClient();
+    if (this.entriesChannel && client) {
+      void client.removeChannel(this.entriesChannel);
+    }
+    this.entriesChannel = undefined;
+  }
+
   async loadEntries(fromReconnect = false): Promise<void> {
     this.isLoading.set(true);
 
@@ -223,22 +315,9 @@ export class EntriesPage {
           throw error;
         }
 
-        const mapped: LabEntry[] = ((data ?? []) as SupabaseEntryRow[]).map((row, idx) => ({
-          id: row.id,
-          orderNumber: row.order_number ?? idx + 1,
-          study: row.study_name?.trim() || 'Sin estudio',
-          patient: row.patient_name?.trim() || 'Sin paciente',
-          age: row.patient_age ?? 0,
-          gender: row.patient_gender?.trim() || '',
-          status: normalizeStatus(row.status),
-          createdAt: formatDbTimestamp(row.created_at),
-          deliveryAt: formatDbTimestamp(row.delivery_at),
-          doctorId: row.doctor_id ?? undefined,
-          doctorName: row.doctor_name ?? undefined,
-          synced: true,
-          documentName: row.result_file_url ? row.result_file_url.split('/').pop() : undefined,
-          resultFileUrl: row.result_file_url ?? undefined
-        }));
+        const mapped: LabEntry[] = ((data ?? []) as SupabaseEntryRow[]).map((row, idx) =>
+          this.mapRowToLabEntry(row, idx + 1)
+        );
 
         this.entries.set(this.filterEntriesForCurrentUser(mapped));
         this.pendingSyncCount.set(0);
@@ -352,24 +431,13 @@ export class EntriesPage {
         }
 
         const insertedRow = data as SupabaseEntryRow;
-        const createdEntry: LabEntry = {
-          id: insertedRow.id,
-          orderNumber: insertedRow.order_number ?? nextOrder,
-          study: insertedRow.study_name?.trim() || studiesLabel,
-          patient: insertedRow.patient_name?.trim() || payload.patientName,
-          age: insertedRow.patient_age ?? payload.patientAge,
-          gender: insertedRow.patient_gender?.trim() || payload.patientGender,
-          status: normalizeStatus(insertedRow.status),
-          createdAt: formatDbTimestamp(insertedRow.created_at) || createdAt,
-          deliveryAt: formatDbTimestamp(insertedRow.delivery_at) || payload.deliveryAt,
-          doctorId: insertedRow.doctor_id ?? undefined,
-          doctorName: insertedRow.doctor_name ?? undefined,
-          synced: true,
-          documentName: insertedRow.result_file_url
-            ? insertedRow.result_file_url.split('/').pop()
-            : undefined,
-          resultFileUrl: insertedRow.result_file_url ?? undefined
-        };
+        const createdEntry = this.mapRowToLabEntry(insertedRow, nextOrder);
+        if (!createdEntry.createdAt) {
+          createdEntry.createdAt = createdAt;
+        }
+        if (!createdEntry.deliveryAt) {
+          createdEntry.deliveryAt = payload.deliveryAt;
+        }
 
         this.entries.update((list) =>
           this.filterEntriesForCurrentUser([...list, createdEntry])
@@ -674,5 +742,9 @@ export class EntriesPage {
     this.cacheNotice.set(
       `Sin conexión: orden #${entry.orderNumber} eliminada de la caché local.`
     );
+  }
+
+  ngOnDestroy(): void {
+    this.unsubscribeFromEntriesRealtime();
   }
 }
